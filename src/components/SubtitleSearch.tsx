@@ -5,7 +5,7 @@ import { MediaStreamInfo } from '../data/models';
 import { RemoteSub, RemoteSubs, SUB_LANGUAGES } from '../data/remoteSubs';
 import { useBack } from '../nav/back';
 import { dp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { OptionRow } from './OptionSheet';
 
 /**
@@ -76,7 +76,7 @@ export function SubtitleSearch({ itemId, mediaSourceId, onAdded, onBack, dim = f
         padding: dp(28),
         borderLeftWidth: dp(1),
         borderColor: Fixed.stroke,
-        experimental_backgroundImage: `linear-gradient(to right, ${alpha(P.bg, 0.94)} 0%, ${alpha(P.bg, 0.99)} 100%)`,
+        experimental_backgroundImage: grad(`linear-gradient(to right, ${alpha(P.bg, 0.94)} 0%, ${alpha(P.bg, 0.99)} 100%)`),
       }}
     >
       <Text style={[NovaType.Title, { color: P.text }]}>{lang ? `${lang[1]} subtitles` : 'Find subtitles'}</Text>

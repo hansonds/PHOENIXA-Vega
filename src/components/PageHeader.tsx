@@ -1,7 +1,7 @@
 import React, { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { dp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { SIDE } from '../theme/uiScale';
 import { FocusSurface } from './FocusSurface';
 
@@ -33,11 +33,11 @@ export function SortChip({ text, selected, onPress }: { text: string; selected: 
             borderWidth: dp(1),
             borderColor: Fixed.stroke,
             backgroundColor: focused ? P.focus : undefined,
-            experimental_backgroundImage: focused
+            experimental_backgroundImage: grad(focused
               ? undefined
               : selected
                 ? `linear-gradient(to right, ${alpha(P.accent, 0.33)} 0%, ${alpha(P.accent2, 0.33)} 100%)`
-                : 'linear-gradient(to right, #FFFFFF1F 0%, #FFFFFF14 100%)',
+                : 'linear-gradient(to right, #FFFFFF1F 0%, #FFFFFF14 100%)'),
           }}
         >
           <Text style={[NovaType.Label, { color: focused ? P.onFocus : P.text }]}>{text}</Text>

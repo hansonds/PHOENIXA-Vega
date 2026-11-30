@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { useBack } from '../nav/back';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { FocusSurface } from './FocusSurface';
 import { Icon } from './Icon';
 
@@ -55,7 +55,7 @@ export function SidePanel({ title, width, options, onSelect, opaque = false }: {
         padding: dp(28),
         borderLeftWidth: dp(1),
         borderColor: Fixed.stroke,
-        experimental_backgroundImage: `linear-gradient(to right, ${alpha(P.bg, opaque ? 0.95 : 0.9)} 0%, ${alpha(P.bg, opaque ? 0.99 : 0.98)} 100%)`,
+        experimental_backgroundImage: grad(`linear-gradient(to right, ${alpha(P.bg, opaque ? 0.95 : 0.9)} 0%, ${alpha(P.bg, opaque ? 0.99 : 0.98)} 100%)`),
       }}
     >
       <Text style={[NovaType.Title, { color: P.text }]}>{title}</Text>

@@ -1,5 +1,5 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import {
   Filters, ReleaseFilter, TorviaAdd, TorviaAdds, TorviaDetails, TorviaRelease, TorviaTitle, defaultFilter, isTv, relIsHdr,
@@ -14,7 +14,7 @@ import { PageHeader, SortChip } from '../components/PageHeader';
 import { TopNav } from '../components/TopNav';
 import { CenterMessage, GlassChip, NovaButton, NovaLoader, SectionTitle } from '../components/Widgets';
 import { SCREEN_W, dp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 /** Keeps the last search while you open a title and come back */
@@ -478,7 +478,8 @@ function TitleHeader({ t, inLibraryId, waiting, result }: { t: TorviaTitle; inLi
         {t.backdrop ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: dp(260) }}>
             <NetImage uri={t.backdrop} style={StyleSheet.absoluteFill} />
-            <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(P.bg, 0.3)} 0%, ${P.bg.slice(0, 7)} 100%)` }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(P.bg, 0.3) }]} />
+            <Image source={require('../../assets/image/scrim_down.png')} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', tintColor: P.bg.slice(0, 7) }]} />
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', paddingHorizontal: dp(SIDE), paddingTop: dp(t.backdrop ? 90 : 10) }}>

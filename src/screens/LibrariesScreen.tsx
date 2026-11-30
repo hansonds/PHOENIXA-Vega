@@ -10,7 +10,7 @@ import { PageHeader } from '../components/PageHeader';
 import { TopNav } from '../components/TopNav';
 import { ShimmerBox } from '../components/Widgets';
 import { SCREEN_W, dp, sp } from '../theme/scale';
-import { NovaType, alpha, usePalette } from '../theme/theme';
+import { NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 const iconFor = (lib: Library): IconName =>
@@ -94,13 +94,13 @@ function LibraryTile({ tile, width, preferred }: { tile: Tile; width: number; pr
               aspectRatio: 16 / 9,
               alignItems: 'center',
               justifyContent: 'center',
-              experimental_backgroundImage: `linear-gradient(135deg, ${alpha(P.accent, 0.35)} 0%, ${alpha(P.accent2, 0.22)} 100%)`,
+              experimental_backgroundImage: grad(`linear-gradient(135deg, ${alpha(P.accent, 0.35)} 0%, ${alpha(P.accent2, 0.22)} 100%)`),
               backgroundColor: P.surface,
             }}
           >
             <Icon name={tile.icon} size={Math.round(width * 0.22)} color={P.text} />
             {tile.key === 'fav' ? (
-              <Image source={FAVORITES_PICTURE} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+              <Image source={FAVORITES_PICTURE} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width: dp(width), height: dp(width) * 9 / 16 }} />
             ) : null}
             {tile.image && imgOk ? (
               <NetImage

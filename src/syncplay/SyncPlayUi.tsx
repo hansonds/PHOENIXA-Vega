@@ -8,7 +8,7 @@ import { OptionSheet, SheetOption } from '../components/OptionSheet';
 import { requestFocus } from '../components/focus';
 import { nav } from '../nav/navigator';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { SyncGroup, SyncPlay, sameId, useSyncPlay } from './syncplay';
 
 /**
@@ -58,7 +58,7 @@ export function SyncPlayButton({ item, label = true, onFocused }: { item: Item |
               borderWidth: dp(1),
               borderColor: focused ? 'transparent' : Fixed.stroke,
               backgroundColor: focused ? P.focus : undefined,
-              experimental_backgroundImage: focused ? undefined : 'linear-gradient(to right, #FFFFFF24 0%, #FFFFFF14 100%)',
+              experimental_backgroundImage: grad(focused ? undefined : 'linear-gradient(to right, #FFFFFF24 0%, #FFFFFF14 100%)'),
             }}
           >
             <Icon name="groups" size={22} color={fg} />

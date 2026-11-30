@@ -16,7 +16,7 @@ import { TitleOrLogo } from '../components/TitleOrLogo';
 import { NovaButton, NovaLoader, clockText, formatTime } from '../components/Widgets';
 import { SidePanel } from '../components/OptionSheet';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, accentH, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
 import { isDts, isUnplayableAudio } from './deviceProfile';
 import { pendingSelection } from './launcher';
 import { SubtitleSearch } from '../components/SubtitleSearch';
@@ -997,9 +997,9 @@ function Overlay(props: {
         style={[
           StyleSheet.absoluteFill,
           {
-            experimental_backgroundImage:
+            experimental_backgroundImage:grad(
               `linear-gradient(to bottom, ${alpha(P.bgDeep, 0.8)} 0%, ${alpha(P.bgDeep, 0.2)} 25%, ` +
-              `${alpha(P.bgDeep, 0.2)} 55%, ${alpha(P.bgDeep, 0.95)} 100%)`,
+              `${alpha(P.bgDeep, 0.2)} 55%, ${alpha(P.bgDeep, 0.95)} 100%)`),
           },
         ]}
       />
@@ -1126,7 +1126,7 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
       style={{ height: dp(36), justifyContent: 'center' }}
     >
       <View style={{ height: h, borderRadius: dp(4), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
-        <View style={{ height: h, width: `${frac * 100}%`, experimental_backgroundImage: accentH(P) }} />
+        <View style={{ height: h, width: `${frac * 100}%`, experimental_backgroundImage: grad(accentH(P)) }} />
       </View>
       {activeBar ? (
         <View
@@ -1214,11 +1214,11 @@ function SeekToast({ trigger, position, duration }: { trigger: number; position:
         bottom: 0,
         paddingHorizontal: dp(48),
         paddingVertical: dp(30),
-        experimental_backgroundImage: `linear-gradient(to bottom, transparent 0%, ${alpha(P.bgDeep, 0.8)} 100%)`,
+        experimental_backgroundImage: grad(`linear-gradient(to bottom, transparent 0%, ${alpha(P.bgDeep, 0.8)} 100%)`),
       }}
     >
       <View style={{ height: dp(5), borderRadius: dp(3), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
-        <View style={{ height: dp(5), width: `${frac * 100}%`, experimental_backgroundImage: accentH(P) }} />
+        <View style={{ height: dp(5), width: `${frac * 100}%`, experimental_backgroundImage: grad(accentH(P)) }} />
       </View>
       <View style={{ height: dp(8) }} />
       <Text style={[NovaType.Label, { color: P.text }]}>

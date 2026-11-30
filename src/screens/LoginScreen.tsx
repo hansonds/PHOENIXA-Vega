@@ -6,7 +6,7 @@ import { useBack } from '../nav/back';
 import { NovaTextField, NovaTextFieldHandle } from '../components/NovaTextField';
 import { NovaButton, NovaLoader } from '../components/Widgets';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 
 const LOGO = require('../../assets/image/logo_stacked.png');
 
@@ -142,7 +142,7 @@ export function LoginScreen({ onLoggedIn, onCancel, active = true }: { onLoggedI
           borderWidth: dp(1),
           borderColor: Fixed.stroke,
           padding: dp(36),
-          experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(P.surfaceHi, 0.2)} 0%, ${alpha(P.surface, 0.4)} 100%)`,
+          experimental_backgroundImage: grad(`linear-gradient(to bottom, ${alpha(P.surfaceHi, 0.2)} 0%, ${alpha(P.surface, 0.4)} 100%)`),
         }}
       >
         {qcCode ? (

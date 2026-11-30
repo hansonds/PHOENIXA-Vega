@@ -22,7 +22,7 @@ import { PersonScreen } from './screens/PersonScreen';
 import { SearchScreen } from './screens/SearchScreen';
 import { TorviaScreen, TorviaTitleScreen } from './screens/TorviaScreen';
 import { SCREEN_W } from './theme/scale';
-import { ThemeStore, usePalette } from './theme/theme';
+import { ThemeStore, usePalette, grad } from './theme/theme';
 import { UiScale } from './theme/uiScale';
 
 export function App() {
@@ -70,11 +70,11 @@ function ThemedBackground({ children }: { children: React.ReactNode }) {
     <View style={{ flex: 1, backgroundColor: P.bg.slice(0, 7) }}>
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `radial-gradient(circle ${px(1400)}px at ${px(1600)}px 0px, ${P.glow1} 0%, transparent 100%)` }]}
+        style={[StyleSheet.absoluteFill, { experimental_backgroundImage: grad(`radial-gradient(circle ${px(1400)}px at ${px(1600)}px 0px, ${P.glow1} 0%, transparent 100%)`) }]}
       />
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `radial-gradient(circle ${px(1200)}px at 0px ${px(1100)}px, ${P.glow2} 0%, transparent 100%)` }]}
+        style={[StyleSheet.absoluteFill, { experimental_backgroundImage: grad(`radial-gradient(circle ${px(1200)}px at 0px ${px(1100)}px, ${P.glow2} 0%, transparent 100%)`) }]}
       />
       {children}
     </View>

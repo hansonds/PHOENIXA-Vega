@@ -2,7 +2,7 @@ import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleProp, View, ViewStyle } from 'react-native';
 import { Pressable } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
-import { accentDiag, alpha, usePalette } from '../theme/theme';
+import { accentDiag, alpha, usePalette, grad } from '../theme/theme';
 
 export interface FocusSurfaceProps {
   onPress?: () => void;
@@ -82,7 +82,7 @@ export function FocusSurface({
             borderRadius: r,
             overflow: 'hidden',
             padding: bw,
-            experimental_backgroundImage: bw > 0 ? accentDiag(P) : undefined,
+            experimental_backgroundImage: grad(bw > 0 ? accentDiag(P) : undefined),
           }}
         >
           <View style={{ flexGrow: 1, borderRadius: Math.max(0, r - bw), overflow: 'hidden' }}>{children(focused)}</View>

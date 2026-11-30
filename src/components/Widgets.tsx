@@ -5,7 +5,7 @@ import {
 } from '../data/models';
 import { api } from '../data/jellyfin';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, accentDiag, accentH, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, accentDiag, accentH, alpha, usePalette, grad } from '../theme/theme';
 import { UiScale } from '../theme/uiScale';
 import { FocusSurface } from './FocusSurface';
 import { Icon, IconName } from './Icon';
@@ -70,11 +70,11 @@ export function NovaButton({ text, icon, primary = false, style, hasTVPreferredF
               borderWidth: dp(1),
               borderColor: focused ? 'transparent' : Fixed.stroke,
               backgroundColor: focused ? P.focus : undefined,
-              experimental_backgroundImage: focused
+              experimental_backgroundImage: grad(focused
                 ? undefined
                 : primary
                   ? 'linear-gradient(to right, #FFFFFF40 0%, #FFFFFF26 100%)'
-                  : 'linear-gradient(to right, #FFFFFF24 0%, #FFFFFF14 100%)',
+                  : 'linear-gradient(to right, #FFFFFF24 0%, #FFFFFF14 100%)'),
             }}
           >
             {icon ? <Icon name={icon} size={22} color={fg} /> : null}
@@ -151,7 +151,7 @@ export function ProgressBar({ progress, height = 4, style }: { progress: number;
           height: '100%',
           width: `${Math.max(0, Math.min(1, progress)) * 100}%`,
           borderRadius: dp(height),
-          experimental_backgroundImage: accentH(P),
+          experimental_backgroundImage: grad(accentH(P)),
         }}
       />
     </View>
@@ -218,7 +218,7 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
               <View
                 style={{
                   position: 'absolute', top: dp(8), right: dp(8), borderRadius: dp(10),
-                  experimental_backgroundImage: accentDiag(P), paddingHorizontal: dp(8), paddingVertical: dp(2),
+                  experimental_backgroundImage: grad(accentDiag(P)), paddingHorizontal: dp(8), paddingVertical: dp(2),
                 }}
               >
                 <Text style={[NovaType.Label, { color: P.onFocus, fontWeight: '700' }]}>{item.unplayedCount}</Text>
@@ -269,7 +269,7 @@ export function LandscapeCard({ item, onPress, width = UiScale.landscapeWidth, s
         <View style={{ flexGrow: 1 }}>
           <ShimmerBox style={fill} />
           <NetImage uri={api.landscape(item, 640)} style={fill} />
-          <View style={[fill, { experimental_backgroundImage: `linear-gradient(to bottom, transparent 35%, ${alpha(P.bgDeep, 0.9)} 100%)` }]} />
+          <View style={[fill, { experimental_backgroundImage: grad(`linear-gradient(to bottom, transparent 35%, ${alpha(P.bgDeep, 0.9)} 100%)`) }]} />
           <View style={{ position: 'absolute', left: dp(12), right: dp(12), bottom: dp(12) }}>
             <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(15), fontWeight: '600', color: P.text }]}>
               {isEpisode(item) ? item.seriesName ?? item.name : item.name}
@@ -292,7 +292,7 @@ export function SectionTitle({ text, style }: { text: string; style?: StyleProp<
   const P = usePalette();
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center' }, style]}>
-      <View style={{ width: dp(4), height: dp(18), borderRadius: dp(2), experimental_backgroundImage: accentDiag(P) }} />
+      <View style={{ width: dp(4), height: dp(18), borderRadius: dp(2), experimental_backgroundImage: grad(accentDiag(P)) }} />
       <View style={{ width: dp(10) }} />
       <Text style={[NovaType.Section, { color: P.text }]}>{text}</Text>
     </View>

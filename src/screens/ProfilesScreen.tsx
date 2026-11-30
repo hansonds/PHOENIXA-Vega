@@ -10,7 +10,7 @@ import { OptionSheet } from '../components/OptionSheet';
 import { requestFocus } from '../components/focus';
 import { NovaButton } from '../components/Widgets';
 import { dp, sp } from '../theme/scale';
-import { NovaType, alpha, usePalette } from '../theme/theme';
+import { NovaType, alpha, usePalette, grad } from '../theme/theme';
 
 const LOGO = require('../../assets/image/logo_stacked.png');
 
@@ -55,7 +55,7 @@ export function ProfilesScreen({ active, onChoose, onAdd, onBack }: {
 
   const size = 132;
   return (
-    <View style={{ flex: 1, experimental_backgroundImage: `linear-gradient(to bottom, ${P.bgDeep} 0%, ${P.bg} 100%)` }}>
+    <View style={{ flex: 1, experimental_backgroundImage: grad(`linear-gradient(to bottom, ${P.bgDeep} 0%, ${P.bg} 100%)`) }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: dp(40), paddingHorizontal: dp(24) }}>
         <Image source={LOGO} style={{ width: dp(100), height: dp(100) }} resizeMode="contain" />
         <View style={{ height: dp(18) }} />
@@ -156,7 +156,7 @@ function ProfileTile({ name, sub, size, color, image, icon, badge, current, onPr
               overflow: 'hidden',
               alignItems: 'center',
               justifyContent: 'center',
-              experimental_backgroundImage: `linear-gradient(135deg, ${color} 0%, ${alpha(color, 0.55)} 100%)`,
+              experimental_backgroundImage: grad(`linear-gradient(135deg, ${color} 0%, ${alpha(color, 0.55)} 100%)`),
               borderWidth: focused ? dp(4) : current ? dp(3) : 0,
               borderColor: focused ? '#FFFFFF' : P.accent,
             }}

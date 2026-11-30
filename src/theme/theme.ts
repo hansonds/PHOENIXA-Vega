@@ -10,6 +10,18 @@ const argb = (n: number): string => {
   return '#' + rgb.toString(16).padStart(6, '0') + a.toString(16).padStart(2, '0');
 };
 
+/**
+ * Vega only draws gradients whose colours are #RRGGBB or rgba(): every #RRGGBBAA colour and
+ * "transparent" in a gradient becomes rgba() here (otherwise the whole gradient is skipped).
+ */
+export const grad = (g: string | undefined): string | undefined =>
+  g === undefined
+    ? undefined
+    : g
+        .replace(/#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})\b/g, (_m, r, gg, b, a) =>
+          `rgba(${parseInt(r, 16)}, ${parseInt(gg, 16)}, ${parseInt(b, 16)}, ${Math.round((parseInt(a, 16) / 255) * 1000) / 1000})`)
+        .replace(/\btransparent\b/g, 'rgba(0, 0, 0, 0)');
+
 /** Same colour with a new alpha (0..1), like Color.copy(alpha = …) */
 export const alpha = (color: string, a: number): string => {
   const base = color.length >= 7 ? color.slice(0, 7) : color;

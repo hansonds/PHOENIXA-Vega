@@ -22,7 +22,7 @@ import {
   ProgressBar, SectionTitle, clockText, formatRuntime,
 } from '../components/Widgets';
 import { SCREEN_H, dp, sp } from '../theme/scale';
-import { NovaType, alpha, usePalette, Fixed } from '../theme/theme';
+import { NovaType, alpha, usePalette, Fixed, grad } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 type Sheet = 'version' | 'audio' | 'subs' | 'subsearch' | null;
@@ -499,11 +499,11 @@ function SeasonTab({ name, selected, onSelect }: { name: string; selected: boole
             borderWidth: dp(1),
             borderColor: selected && !focused ? alpha(P.accent, 0.5) : Fixed.stroke,
             backgroundColor: focused ? P.focus : undefined,
-            experimental_backgroundImage: focused
+            experimental_backgroundImage: grad(focused
               ? undefined
               : selected
                 ? `linear-gradient(to right, ${alpha(P.accent, 0.33)} 0%, ${alpha(P.accent2, 0.33)} 100%)`
-                : 'linear-gradient(to right, #FFFFFF1F 0%, #FFFFFF14 100%)',
+                : 'linear-gradient(to right, #FFFFFF1F 0%, #FFFFFF14 100%)'),
           }}
         >
           <Text style={[NovaType.Button, { color: focused ? P.onFocus : P.text }]}>{name}</Text>

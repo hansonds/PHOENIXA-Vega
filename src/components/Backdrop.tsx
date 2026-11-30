@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { alpha, usePalette } from '../theme/theme';
+import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { SCREEN_H, SCREEN_W } from '../theme/scale';
+import { alpha, usePalette, grad } from '../theme/theme';
 
 interface Layer {
   key: number;
@@ -10,12 +11,16 @@ interface Layer {
 
 let layerKey = 0;
 
+const SCRIM_LEFT = require('../../assets/image/scrim_left.png');
+const SCRIM_BOTTOM = require('../../assets/image/scrim_bottom.png');
+
 /**
  * Full-bleed cinematic backdrop with slow Ken Burns drift and layered scrims
  * (BackdropLayer in Android PHOENIXA). New pictures cross-fade in over 800 ms.
  */
 export function BackdropLayer({ uri, kenBurns, dim }: { uri: string | null; kenBurns: boolean; dim: number }) {
   const P = usePalette();
+  const bg = P.bg.slice(0, 7);
   const [layers, setLayers] = useState<Layer[]>([]);
   const drift = useRef(new Animated.Value(1)).current;
   const dimA = useRef(new Animated.Value(dim)).current;
@@ -66,36 +71,20 @@ export function BackdropLayer({ uri, kenBurns, dim }: { uri: string | null; kenB
           onLoad={() => onLoaded(l)}
           style={[
             StyleSheet.absoluteFill,
-            { opacity: l.opacity, transform: [{ scale: drift }], transformOrigin: '70% 30%' },
+            { width: SCREEN_W, height: SCREEN_H, opacity: l.opacity, transform: [{ scale: drift }], transformOrigin: '70% 30%' },
           ]}
         />
       ))}
-      {/* left scrim for text legibility */}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            experimental_backgroundImage: `linear-gradient(to right, ${alpha(P.bg, 0.94)} 0%, ${alpha(P.bg, 0.62)} 38%, transparent 72%)`,
-          },
-        ]}
-      />
-      {/* bottom fade into page */}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            experimental_backgroundImage:
-              `linear-gradient(to bottom, ${alpha(P.bg, 0.55)} 0%, transparent 18%, transparent 55%, ` +
-              `${alpha(P.bg, 0.92)} 86%, ${P.bg.slice(0, 7)} 100%)`,
-          },
-        ]}
-      />
+      {/* left scrim for text legibility, and the bottom fade into the page. Pictures (tinted with the
+          theme colour) instead of CSS gradients, so they always draw on Vega. */}
+      <Image source={SCRIM_LEFT} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width: SCREEN_W, height: SCREEN_H, tintColor: bg }]} />
+      <Image source={SCRIM_BOTTOM} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width: SCREEN_W, height: SCREEN_H, tintColor: bg }]} />
       {/* aurora tint */}
       <View
         style={[
           StyleSheet.absoluteFill,
           {
-            experimental_backgroundImage: `linear-gradient(135deg, ${alpha(P.accent, 0.1)} 0%, transparent 50%, ${alpha(P.accent2, 0.12)} 100%)`,
+            experimental_backgroundImage: grad(`linear-gradient(135deg, ${alpha(P.accent, 0.1)} 0%, transparent 50%, ${alpha(P.accent2, 0.12)} 100%)`),
           },
         ]}
       />

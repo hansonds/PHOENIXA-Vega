@@ -9,7 +9,7 @@ import { requestFocus } from '../components/focus';
 import { TopNav } from '../components/TopNav';
 import { NovaButton } from '../components/Widgets';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, THEMES, ThemeStore, accentDiag, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, THEMES, ThemeStore, accentDiag, alpha, usePalette, grad } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 export const APP_VERSION: string = require('../../package.json').version ?? '1.0.0';
@@ -157,7 +157,7 @@ function InfoCard({ title, value, sub }: { title: string; value: string; sub: st
         backgroundColor: Fixed.white12, borderWidth: dp(1), borderColor: Fixed.stroke,
       }}
     >
-      <View style={{ width: dp(48), height: dp(48), borderRadius: dp(24), experimental_backgroundImage: accentDiag(P), alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: dp(48), height: dp(48), borderRadius: dp(24), experimental_backgroundImage: grad(accentDiag(P)), alignItems: 'center', justifyContent: 'center' }}>
         <Text style={[NovaType.Title, { color: P.onFocus }]}>{value.slice(0, 1).toUpperCase()}</Text>
       </View>
       <View style={{ width: dp(16) }} />
@@ -207,7 +207,7 @@ export function AboutScreen() {
       <View
         style={{
           width: dp(500), borderRadius: dp(28), borderWidth: dp(1), borderColor: Fixed.stroke, padding: dp(36), rowGap: dp(14),
-          experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(P.surfaceHi, 0.2)} 0%, ${alpha(P.surface, 0.4)} 100%)`,
+          experimental_backgroundImage: grad(`linear-gradient(to bottom, ${alpha(P.surfaceHi, 0.2)} 0%, ${alpha(P.surface, 0.4)} 100%)`),
         }}
       >
         <Text style={[NovaType.Caption, { color: P.accent }]}>ABOUT</Text>

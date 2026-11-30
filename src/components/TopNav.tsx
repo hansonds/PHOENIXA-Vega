@@ -5,7 +5,7 @@ import { prefs } from '../data/prefs';
 import { Screen, nav, useNav } from '../nav/navigator';
 import { SyncPlayButton } from '../syncplay/SyncPlayUi';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, accentDiag, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, accentDiag, alpha, usePalette, grad } from '../theme/theme';
 import { FocusSurface } from './FocusSurface';
 import { Icon, IconName } from './Icon';
 import { clockText } from './Widgets';
@@ -64,7 +64,8 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
           flexDirection: 'row',
           alignItems: 'center',
           columnGap: dp(4),
-          padding: dp(5),
+          height: dp(52),
+          paddingHorizontal: dp(5),
           borderRadius: dp(26),
           backgroundColor: alpha(P.surface, 0.36),
           borderWidth: dp(1),
@@ -105,7 +106,7 @@ function Avatar({ size }: { size: number }) {
     <View
       style={{
         width: dp(size), height: dp(size), borderRadius: dp(size / 2), overflow: 'hidden',
-        experimental_backgroundImage: accentDiag(P), alignItems: 'center', justifyContent: 'center',
+        experimental_backgroundImage: grad(accentDiag(P)), alignItems: 'center', justifyContent: 'center',
       }}
     >
       <Text style={[NovaType.Label, { color: P.onFocus }]}>{(prefs.userName ?? '?').slice(0, 1).toUpperCase()}</Text>
@@ -126,25 +127,32 @@ function NavPill({ text, icon, avatar, selected, preferred, onPress, onFocused }
 }) {
   const P = usePalette();
   return (
-    <FocusSurface onPress={onPress} radius={22} focusedScale={1.06} borderWidth={0} glow={false}
-      hasTVPreferredFocus={preferred} onFocused={onFocused}>
+    <FocusSurface onPress={onPress} radius={20} focusedScale={1.04} borderWidth={0} glow={false}
+      style={{ height: dp(40) }} hasTVPreferredFocus={preferred} onFocused={onFocused}>
       {focused => {
         const tint = focused ? P.onFocus : selected ? P.text : P.textDim;
         return (
           <View
             style={{
               height: dp(40),
+              borderRadius: dp(20),
+              overflow: 'hidden',
               paddingHorizontal: dp(16),
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: focused ? P.focus : undefined,
-              experimental_backgroundImage:
-                !focused && selected ? `linear-gradient(to bottom, ${alpha(P.accent, 0.25)} 0%, ${alpha(P.accent2, 0.2)} 100%)` : undefined,
+              experimental_backgroundImage:grad(
+                !focused && selected ? `linear-gradient(to bottom, ${alpha(P.accent, 0.25)} 0%, ${alpha(P.accent2, 0.2)} 100%)` : undefined),
             }}
           >
-            {avatar ? <Avatar size={26} /> : icon ? <Icon name={icon} size={20} color={tint} /> : null}
-            <Text numberOfLines={1} style={[NovaType.Button, { color: tint, marginLeft: dp(8), fontWeight: focused || selected ? '600' : '400' }]}>{text}</Text>
+            {avatar ? <Avatar size={24} /> : icon ? <Icon name={icon} size={19} color={tint} /> : null}
+            <Text
+              numberOfLines={1}
+              style={[NovaType.Button, { color: tint, marginLeft: dp(8), lineHeight: dp(22), includeFontPadding: false, fontWeight: focused || selected ? '600' : '400' }]}
+            >
+              {text}
+            </Text>
           </View>
         );
       }}

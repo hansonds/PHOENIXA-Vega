@@ -15,7 +15,7 @@ import {
   CenterMessage, LandscapeCard, MetaRow, NovaButton, PosterCard, SectionTitle, SkeletonHome,
 } from '../components/Widgets';
 import { SCREEN_H, dp } from '../theme/scale';
-import { Fixed, NovaType, accentH, usePalette } from '../theme/theme';
+import { Fixed, NovaType, accentH, usePalette, grad } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 interface HomeRow {
@@ -460,7 +460,7 @@ function SlideIndicator({ count, index, progress }: { count: number; index: numb
                 style={{
                   height: dp(4),
                   width: progress.interpolate({ inputRange: [0, 1], outputRange: [dp(42) * 0.02, dp(42)], extrapolate: 'clamp' }),
-                  experimental_backgroundImage: accentH(P),
+                  experimental_backgroundImage: grad(accentH(P)),
                 }}
               />
             ) : null}
