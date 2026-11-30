@@ -56,7 +56,7 @@ function testSource(n: number): PlaybackSource {
 /** The final address of a stream after the server's redirects (the original address if it can't tell). */
 async function resolveUrl(url: string): Promise<string> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
+  const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const r = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: ctrl.signal });
     const final = r.url;
@@ -159,7 +159,8 @@ function PlayerSession({
 
   const [item, setItem] = useState<Item | null>(null);
   const [src, setSrc] = useState<PlaybackSource | null>(null);
-  const [ready, setReady] = useState(false); // metadata loaded: show the video surface
+  const [ready, setReady] = useState(false); // metadata loaded
+  const [inited, setInited] = useState(false); // player ready and its address set: show the video surface
   const [error, setError] = useState<string | null>(null);
   const [buffering, setBuffering] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -210,11 +211,18 @@ function PlayerSession({
       try {
         // Ask the server for the item and the stream at the same time (faster start)
         const test = cur.itemId === PLAYER_TEST_ID;
+        // Start the video player while the server answers (it takes a moment to get ready)
+        const v = new VideoPlayer();
+        video.current = v;
+        const initP = v.initialize();
         const itemP = test ? Promise.resolve(testItem()) : api.item(cur.itemId);
         const s = test ? testSource(cur.retries) : await playback.info(cur.itemId, cur.startTicks, cur.sel);
         if (disposed.current) return;
         srcRef.current = s;
         setSrc(s);
+        // Follow the server's redirect ourselves (TorBox/Torvia items answer with a redirect to
+        // TorBox's CDN), so the player gets the real file address straight away. Runs alongside the rest.
+        const realP = test ? Promise.resolve(s.url) : resolveUrl(s.url);
 
         const it = await itemP;
         if (disposed.current) return;
@@ -242,15 +250,17 @@ function PlayerSession({
         setSubIndex(s.subs.some(x => x.index === sub) ? sub : -1);
 
         // The player
-        const v = new VideoPlayer();
-        video.current = v;
-        await v.initialize();
+        await initP;
         if (disposed.current) return;
         const on = (type: string, fn: (e: any) => void) => {
           v.addEventListener(type, fn);
           listeners.current.push([type, fn]);
         };
-        on('loadedmetadata', () => setReady(true));
+        on('loadedmetadata', () => {
+          setReady(true);
+          metaReady.current = true;
+          tryStart();
+        });
         on('waiting', () => {
           setBuffering(true);
           syncState(true);
@@ -261,6 +271,9 @@ function PlayerSession({
         });
         on('seeked', () => {
           setBuffering(false);
+          // Arrived (an earlier jump finishing doesn't count while a newer one is on its way)
+          const t = seekingTo.current;
+          if (t && Math.abs((video.current?.currentTime ?? 0) * 1000 - t.ms) < 2500) seekingTo.current = null;
           syncState(false);
         });
         on('canplay', () => syncState(false));
@@ -294,15 +307,16 @@ function PlayerSession({
             // skip this subtitle
           }
         });
-        // Follow the server's redirect ourselves (TorBox/Torvia items answer with a redirect to
-        // TorBox's CDN), so the player gets the real file address straight away.
-        const real = await resolveUrl(s.url);
+        const real = await realP;
         if (disposed.current) return;
         const headers = { 'User-Agent': 'PHOENIXA/1.0 (Fire TV; Vega OS)' };
         if (typeof (v as any).setSrcWithCustomHeaders === 'function') (v as any).setSrcWithCustomHeaders(real, headers);
         else v.src = real;
         v.pause();
         v.load();
+        // The video surface goes on screen now (not only after the file's details arrived), so
+        // playback starts as soon as the first pictures are there
+        setInited(true);
       } catch (e: any) {
         if (!disposed.current) setError(e?.message ?? "Couldn't start playback");
       }
@@ -422,6 +436,16 @@ function PlayerSession({
     const v = video.current;
     if (!v) return;
     v.setSurfaceHandle(handle);
+    tryStart();
+  };
+
+  /** Starts playback once both the surface is on screen and the file's details are known (resume needs them) */
+  const metaReady = useRef(false);
+  const startedPlayback = useRef(false);
+  const tryStart = () => {
+    const v = video.current;
+    if (!v || !surfaceReady.current || !metaReady.current || startedPlayback.current || disposed.current) return;
+    startedPlayback.current = true;
     if (cur.startTicks > 0) {
       try {
         v.currentTime = cur.startTicks / 10000000;
@@ -573,7 +597,9 @@ function PlayerSession({
     const t = setInterval(() => {
       const v = video.current;
       if (!v) return;
-      setPosition(Math.max(0, v.currentTime * 1000));
+      // While a jump is on its way, show where it's going (not the old spot)
+      const pending = jump.current?.ms ?? seekTarget();
+      setPosition(pending ?? Math.max(0, v.currentTime * 1000));
       const d = v.duration;
       if (d && isFinite(d) && d > 0) setDuration(d * 1000);
       else if (item) setDuration(item.runTimeTicks / 10000);
@@ -604,19 +630,55 @@ function PlayerSession({
     else v.pause();
   };
 
+  /** Where a seek is going (until the player arrives), so the bar doesn't jump back meanwhile */
+  const seekingTo = useRef<{ ms: number; at: number } | null>(null);
+  const seekTarget = () => {
+    const p = seekingTo.current;
+    return p && Date.now() - p.at < 8000 ? p.ms : null;
+  };
+  const durationRef = useRef(0);
+  durationRef.current = duration;
+
   const seekTo = (ms: number) => {
     const v = video.current;
     if (!v) return;
-    const max = duration > 0 ? duration - 1000 : Number.MAX_SAFE_INTEGER;
+    const d = durationRef.current;
+    const max = d > 0 ? d - 1000 : Number.MAX_SAFE_INTEGER;
     const target = Math.max(0, Math.min(ms, max));
     setPosition(target);
     if (SyncPlay.inGroup) {
       SyncPlay.requestSeek(target);
       return;
     }
-    v.currentTime = target / 1000;
+    seekingTo.current = { ms: target, at: Date.now() };
+    try {
+      v.currentTime = target / 1000;
+    } catch {
+      seekingTo.current = null;
+    }
   };
-  const seekBy = (ms: number) => seekTo((video.current?.currentTime ?? 0) * 1000 + ms);
+
+  /**
+   * ◀ ▶ / ⏪ ⏩ jumps. Quick presses add up (3 × ▶ = +30 s) and the player makes one jump
+   * when you stop pressing, instead of starting a new download for every press.
+   */
+  const jump = useRef<{ ms: number; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  const seekBy = (ms: number) => {
+    const base = jump.current?.ms ?? seekTarget() ?? (video.current?.currentTime ?? 0) * 1000;
+    const d = durationRef.current;
+    const next = Math.max(0, Math.min(d > 0 ? d - 1000 : base + ms, base + ms));
+    if (jump.current?.timer) clearTimeout(jump.current.timer);
+    const timer = setTimeout(() => {
+      const j = jump.current;
+      jump.current = null;
+      if (j) seekTo(j.ms);
+    }, 350);
+    jump.current = { ms: next, timer };
+    setPosition(next);
+  };
+  useEffect(() => () => {
+    if (jump.current?.timer) clearTimeout(jump.current.timer);
+  }, []);
 
   const changeSpeed = (s: number) => {
     // Watch together: everyone has to move at the same pace
@@ -659,7 +721,7 @@ function PlayerSession({
     scrubCount.current = now - scrubLast.current < 400 ? scrubCount.current + 1 : 0;
     scrubLast.current = now;
     const step = scrubCount.current > 6 ? 30000 : 10000;
-    const base = scrubPos.current ?? (video.current?.currentTime ?? 0) * 1000;
+    const base = scrubPos.current ?? seekTarget() ?? (video.current?.currentTime ?? 0) * 1000;
     const max = duration > 0 ? duration - 1000 : base + step;
     const next = Math.max(0, Math.min(max, base + dir * step));
     scrubPos.current = next;
@@ -784,7 +846,7 @@ function PlayerSession({
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      {ready ? (
+      {inited ? (
         <>
           <KeplerVideoSurfaceView
             style={StyleSheet.absoluteFill}
