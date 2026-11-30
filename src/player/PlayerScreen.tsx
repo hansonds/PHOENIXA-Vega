@@ -22,9 +22,17 @@ import { pendingSelection } from './launcher';
 import { SubtitleSearch } from '../components/SubtitleSearch';
 import { SyncPlay, SyncTarget, sameId, useSyncPlay } from '../syncplay/syncplay';
 
-/** Settings → "Test the player": a short H.264 / AAC MP4 from Amazon's Vega sample app */
+/**
+ * Settings → "Test the player": short H.264 / AAC MP4 samples. If one can't be reached
+ * (the address no longer exists), the next one is tried.
+ */
 export const PLAYER_TEST_ID = '__player_test__';
-const TEST_URL = 'https://edge-vod-media.cdn01.net/encoded/0000169/0169306/video_1880k/A57CBB0FF.mp4';
+const TEST_URLS = [
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+  'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4',
+  'https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4',
+  'https://edge-vod-media.cdn01.net/encoded/0000169/0169306/video_1880k/A57CBB0FF.mp4',
+];
 
 function testItem(): Item {
   return {
@@ -38,9 +46,9 @@ function testItem(): Item {
   };
 }
 
-function testSource(): PlaybackSource {
+function testSource(n: number): PlaybackSource {
   return {
-    url: TEST_URL, mediaSourceId: 'test', playSessionId: null, isTranscoding: false, subs: [], embeddedAudio: [], streams: [],
+    url: TEST_URLS[Math.min(n, TEST_URLS.length - 1)], mediaSourceId: 'test', playSessionId: null, isTranscoding: false, subs: [], embeddedAudio: [], streams: [],
     defaultAudioIndex: null, defaultSubtitleIndex: null, container: 'mp4',
   };
 }
@@ -203,7 +211,7 @@ function PlayerSession({
         // Ask the server for the item and the stream at the same time (faster start)
         const test = cur.itemId === PLAYER_TEST_ID;
         const itemP = test ? Promise.resolve(testItem()) : api.item(cur.itemId);
-        const s = test ? testSource() : await playback.info(cur.itemId, cur.startTicks, cur.sel);
+        const s = test ? testSource(cur.retries) : await playback.info(cur.itemId, cur.startTicks, cur.sel);
         if (disposed.current) return;
         srcRef.current = s;
         setSrc(s);
@@ -376,6 +384,14 @@ function PlayerSession({
 
     // The download from the server broke (not the decoding): try again from the same spot, twice
     const network = /httpsrc|soup|network|connection|timed out|resolve/i.test(native) || err?.code === 2;
+    // Player test: that sample couldn't be reached, try the next one
+    if (network && cur.itemId === PLAYER_TEST_ID && cur.retries < TEST_URLS.length - 1) {
+      setBuffering(true);
+      setTimeout(() => {
+        if (!disposed.current) onRestart(0, { mediaSourceId: 'test', audioIndex: null, subtitleIndex: -1 }, [], cur.retries + 1);
+      }, 500);
+      return;
+    }
     if (network && s && cur.retries < 2 && cur.itemId !== PLAYER_TEST_ID) {
       const pos = (v?.currentTime ?? 0) * 10000000;
       setBuffering(true);
