@@ -86,7 +86,7 @@ function LibraryTile({ tile, width, preferred }: { tile: Tile; width: number; pr
   const [imgOk, setImgOk] = useState(true);
   return (
     <View style={{ width: dp(width) }}>
-      <FocusSurface onPress={tile.open} radius={14} focusedScale={1.05} hasTVPreferredFocus={preferred}>
+      <FocusSurface onPress={tile.open} radius={14} focusedScale={1.05} hasTVPreferredFocus={preferred} style={{ width: dp(width), height: (dp(width) * 9) / 16 }}>
         {() => (
           <View
             style={{

@@ -61,7 +61,7 @@ export function ProfilesScreen({ active, onChoose, onAdd, onBack }: {
         <View style={{ height: dp(18) }} />
         <Text style={[NovaType.Display, { fontSize: sp(42), lineHeight: sp(50), color: P.text }]}>{manage ? 'Manage profiles' : "Who's watching?"}</Text>
         <View style={{ height: dp(44) }} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: dp(1100), columnGap: dp(40), rowGap: dp(26) }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start', maxWidth: dp(1100), columnGap: dp(40), rowGap: dp(26) }}>
           {profiles.map((p, i) => (
             <ProfileTile
               key={profileKey(p)}
@@ -146,7 +146,7 @@ function ProfileTile({ name, sub, size, color, image, icon, badge, current, onPr
   const P = usePalette();
   return (
     <View style={{ width: dp(size + 24), alignItems: 'center' }}>
-      <FocusSurface ref={ref} onPress={onPress} radius={size / 2} focusedScale={1.1} borderWidth={0}>
+      <FocusSurface ref={ref} onPress={onPress} radius={size / 2} focusedScale={1.08} borderWidth={0} style={{ width: dp(size), height: dp(size) }}>
         {focused => (
           <View
             style={{
