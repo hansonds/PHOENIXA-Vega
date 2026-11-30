@@ -38,6 +38,14 @@ const ICONS = {
   movie: require('../../assets/icons/movie.png'),
   close: require('../../assets/icons/close.png'),
   history: require('../../assets/icons/history.png'),
+  home: require('../../assets/icons/home.png'),
+  video_library: require('../../assets/icons/video_library.png'),
+  add_circle_outline: require('../../assets/icons/add_circle_outline.png'),
+  groups: require('../../assets/icons/groups.png'),
+  campaign: require('../../assets/icons/campaign.png'),
+  theaters: require('../../assets/icons/theaters.png'),
+  collections_bookmark: require('../../assets/icons/collections_bookmark.png'),
+  person_add: require('../../assets/icons/person_add.png'),
 };
 
 export type IconName = keyof typeof ICONS;

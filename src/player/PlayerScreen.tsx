@@ -19,6 +19,8 @@ import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, accentH, alpha, usePalette } from '../theme/theme';
 import { isDts, isUnplayableAudio } from './deviceProfile';
 import { pendingSelection } from './launcher';
+import { SubtitleSearch } from '../components/SubtitleSearch';
+import { SyncPlay, SyncTarget, sameId, useSyncPlay } from '../syncplay/syncplay';
 
 /** Settings → "Test the player": a short H.264 / AAC MP4 from Amazon's Vega sample app */
 export const PLAYER_TEST_ID = '__player_test__';
@@ -32,6 +34,7 @@ function testItem(): Item {
     seriesName: null, seriesPrimaryTag: null, seasonId: null, indexNumber: null, parentIndexNumber: null, childCount: null,
     playbackPositionTicks: 0, playedPercentage: null, played: false, isFavorite: false, unplayedCount: null, collectionType: null,
     people: [], taglines: [], studios: [], streams: [], premiereDate: null, endDate: null, locations: [], mediaSources: [],
+    extraType: null, remoteTrailers: [],
   };
 }
 
@@ -89,6 +92,8 @@ interface Current {
   failedAudio: number[];
   /** Automatic retries after a network error */
   retries: number;
+  /** Watch together: load and wait, the group starts together */
+  paused: boolean;
   n: number;
 }
 
@@ -96,37 +101,45 @@ interface Current {
  * The video player. Plays the original file straight from the server (no transcoding),
  * with the same controls as Android PHOENIXA.
  */
-export function PlayerScreen({ itemId, startTicks, active }: { itemId: string; startTicks: number; active: boolean }) {
-  const [cur, setCur] = useState<Current>(() => ({ itemId, startTicks, sel: pendingSelection, failedAudio: [], retries: 0, n: 0 }));
+export function PlayerScreen({ itemId, startTicks, sync = false, active }: { itemId: string; startTicks: number; sync?: boolean; active: boolean }) {
+  const [cur, setCur] = useState<Current>(() => ({
+    itemId, startTicks, sel: sync ? null : pendingSelection, failedAudio: [], retries: 0, paused: sync, n: 0,
+  }));
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <PlayerSession
         key={cur.n}
         cur={cur}
         active={active}
-        onNext={next => setCur(c => ({ itemId: next.id, startTicks: 0, sel: null, failedAudio: [], retries: 0, n: c.n + 1 }))}
-        onRestart={(ticks, sel, failedAudio, retries) => setCur(c => ({ itemId: c.itemId, startTicks: ticks, sel, failedAudio, retries, n: c.n + 1 }))}
+        onNext={next => setCur(c => ({ itemId: next.id, startTicks: 0, sel: null, failedAudio: [], retries: 0, paused: false, n: c.n + 1 }))}
+        onRestart={(ticks, sel, failedAudio, retries) =>
+          setCur(c => ({ itemId: c.itemId, startTicks: ticks, sel, failedAudio, retries, paused: false, n: c.n + 1 }))}
+        onSyncLoad={(id, ticks) => setCur(c => ({ itemId: id, startTicks: ticks, sel: null, failedAudio: [], retries: 0, paused: true, n: c.n + 1 }))}
         onExit={() => nav.back()}
       />
     </View>
   );
 }
 
-type Panel = 'none' | 'subs' | 'audio' | 'speed';
+type Panel = 'none' | 'subs' | 'audio' | 'speed' | 'quick' | 'subsearch';
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const FIT_LABELS = ['Fit to screen', 'Zoom to fill', 'Stretch'];
 const FIT_MODES: Array<'fit' | 'fill' | 'strech'> = ['fit', 'fill', 'strech'];
 
 function PlayerSession({
-  cur, active, onNext, onRestart, onExit,
+  cur, active, onNext, onRestart, onSyncLoad, onExit,
 }: {
   cur: Current;
   active: boolean;
   onNext: (next: Item) => void;
   onRestart: (ticks: number, sel: PlaySelection, failedAudio: number[], retries: number) => void;
+  onSyncLoad: (itemId: string, startTicks: number) => void;
   onExit: () => void;
 }) {
   const P = usePalette();
+  useSyncPlay();
+  // The Watch together menu is open over the player: it keeps the remote's highlight
+  const syncSheet = SyncPlay.sheet !== null;
   const video = useRef<VideoPlayer | null>(null);
   const surfaceHandle = useRef<string | null>(null);
   const captionHandle = useRef<string | null>(null);
@@ -148,7 +161,8 @@ function PlayerSession({
   const [panel, setPanel] = useState<Panel>('none');
   const [showInfo, setShowInfo] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [fit, setFitState] = useState(Math.max(0, Math.min(2, prefs.videoFit)));
+  // Every video starts Fit to screen
+  const [fit, setFitState] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [nextEpisode, setNextEpisode] = useState<Item | null>(null);
   const [audioIndex, setAudioIndex] = useState<number | null>(null);
@@ -201,7 +215,7 @@ function PlayerSession({
         // Audio: your choice / remembered language, but never a track this TV can't play
         const audio = s.streams.filter(x => x.type === 'Audio' && !x.isExternal);
         const playable = audio.filter(x => !isUnplayableAudio(x.codec) && !cur.failedAudio.includes(x.index));
-        let want = cur.sel?.audioIndex ?? Lang.pickAudio(s.streams, s.defaultAudioIndex);
+        let want = cur.sel?.audioIndex ?? Lang.pickAudio(s.streams, s.defaultAudioIndex, it.seriesId);
         const wanted = audio.find(x => x.index === want);
         if (!wanted || !playable.includes(wanted)) {
           const sameLang = wanted ? playable.find(x => Lang.same(x.language, wanted.language)) : undefined;
@@ -216,7 +230,7 @@ function PlayerSession({
           want = fallback ? fallback.index : null;
         }
         setAudioIndex(want);
-        const sub = cur.sel?.subtitleIndex ?? Lang.pickSubtitle(s.streams, s.defaultSubtitleIndex);
+        const sub = cur.sel?.subtitleIndex ?? Lang.pickSubtitle(s.streams, s.defaultSubtitleIndex, it.seriesId);
         setSubIndex(s.subs.some(x => x.index === sub) ? sub : -1);
 
         // The player
@@ -229,14 +243,29 @@ function PlayerSession({
           listeners.current.push([type, fn]);
         };
         on('loadedmetadata', () => setReady(true));
-        on('waiting', () => setBuffering(true));
-        on('seeking', () => setBuffering(true));
-        on('seeked', () => setBuffering(false));
+        on('waiting', () => {
+          setBuffering(true);
+          syncState(true);
+        });
+        on('seeking', () => {
+          setBuffering(true);
+          syncState(true);
+        });
+        on('seeked', () => {
+          setBuffering(false);
+          syncState(false);
+        });
+        on('canplay', () => syncState(false));
         on('playing', () => {
           setBuffering(false);
           setPlaying(true);
+          syncState(false);
         });
-        on('timeupdate', () => setBuffering(false));
+        on('timeupdate', () => {
+          setBuffering(false);
+          if (!bufferingNow.current) return;
+          syncState(false);
+        });
         on('play', () => {
           setPlaying(true);
           report('progress', false);
@@ -294,7 +323,9 @@ function PlayerSession({
   // Next episode (for the Next buttons and auto-play)
   useEffect(() => {
     if (!item || !isEpisode(item) || !item.seriesId) return;
-    api.episodes(item.seriesId).then(eps => {
+    api.episodes(item.seriesId).then(all => {
+      // Specials (season 0) aren't "next" after a normal episode
+      const eps = item.parentIndexNumber === 0 ? all : all.filter(e => e.parentIndexNumber !== 0);
       const i = eps.findIndex(e => e.id === item.id);
       if (i >= 0 && !disposed.current) setNextEpisode(eps[i + 1] ?? null);
     }).catch(() => {});
@@ -304,6 +335,11 @@ function PlayerSession({
   nextRef.current = nextEpisode;
 
   const onEnded = () => {
+    if (SyncPlay.inGroup) {
+      // The group moves on together (or stops at the end)
+      if (!(prefs.autoPlayNext && SyncPlay.onEnded())) onExit();
+      return;
+    }
     const n = nextRef.current;
     if (n && prefs.autoPlayNext) onNext(n);
     else onExit();
@@ -366,6 +402,7 @@ function PlayerSession({
   // ---------- surface: attach, jump to the resume point, play ----------
   const onSurfaceCreated = (handle: string) => {
     surfaceHandle.current = handle;
+    surfaceReady.current = true;
     const v = video.current;
     if (!v) return;
     v.setSurfaceHandle(handle);
@@ -377,6 +414,22 @@ function PlayerSession({
       }
     }
     v.playbackRate = speed;
+    if (cur.paused) {
+      // Watch together: wait here; the group says when to start
+      wantPlay.current = false;
+      v.pause();
+      if (!started.current) {
+        started.current = true;
+        report('start', true);
+      }
+      setTimeout(() => {
+        applyAudio(audioRef.current);
+        applySubs(subRef.current);
+        syncState(false);
+      }, 300);
+      return;
+    }
+    wantPlay.current = true;
     v.play().then(() => {
       if (!started.current) {
         started.current = true;
@@ -386,6 +439,71 @@ function PlayerSession({
       applySubs(subRef.current);
     }).catch(() => onPlayerError());
   };
+
+  // ---------- Watch together (SyncPlay): the server drives the player ----------
+  const wantPlay = useRef(false);
+  const bufferingNow = useRef(true);
+  const surfaceReady = useRef(false);
+  const syncTarget = useRef<SyncTarget | null>(null);
+  if (syncTarget.current === null) {
+    syncTarget.current = {
+      get syncItemId() {
+        return video.current && srcRef.current ? cur.itemId : null;
+      },
+      get syncPositionMs() {
+        return Math.max(0, (video.current?.currentTime ?? 0) * 1000);
+      },
+      get syncPlayWhenReady() {
+        return wantPlay.current;
+      },
+      get syncReady() {
+        return surfaceReady.current && !bufferingNow.current;
+      },
+      syncLoad(id: string, startMs: number) {
+        if (sameId(id, cur.itemId) && video.current) {
+          try {
+            video.current.currentTime = startMs / 1000;
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        onSyncLoad(id, startMs * 10000);
+      },
+      syncPlay() {
+        wantPlay.current = true;
+        video.current?.play().catch(() => {});
+      },
+      syncPause() {
+        wantPlay.current = false;
+        video.current?.pause();
+      },
+      syncSeek(ms: number) {
+        const v = video.current;
+        if (!v) return;
+        try {
+          v.currentTime = Math.max(0, ms) / 1000;
+        } catch {
+          // ignore
+        }
+        setPosition(ms);
+      },
+      syncStop() {
+        wantPlay.current = false;
+        video.current?.pause();
+        onExit();
+      },
+    };
+  }
+  const syncState = (buffering: boolean) => {
+    bufferingNow.current = buffering;
+    if (syncTarget.current) SyncPlay.onPlayerState(syncTarget.current, buffering);
+  };
+  useEffect(() => {
+    const t = syncTarget.current!;
+    SyncPlay.attach(t);
+    return () => SyncPlay.detach(t);
+  }, []);
 
   const onCaptionCreated = (handle: string) => {
     captionHandle.current = handle;
@@ -458,6 +576,13 @@ function PlayerSession({
   const togglePlay = () => {
     const v = video.current;
     if (!v) return;
+    if (SyncPlay.inGroup) {
+      // Ask the group; the server tells everyone (us too) when to pause or play
+      if (wantPlay.current) SyncPlay.requestPause();
+      else SyncPlay.requestUnpause();
+      return;
+    }
+    wantPlay.current = v.paused;
     if (v.ended) v.currentTime = 0;
     if (v.paused) v.play().catch(() => {});
     else v.pause();
@@ -468,12 +593,21 @@ function PlayerSession({
     if (!v) return;
     const max = duration > 0 ? duration - 1000 : Number.MAX_SAFE_INTEGER;
     const target = Math.max(0, Math.min(ms, max));
-    v.currentTime = target / 1000;
     setPosition(target);
+    if (SyncPlay.inGroup) {
+      SyncPlay.requestSeek(target);
+      return;
+    }
+    v.currentTime = target / 1000;
   };
   const seekBy = (ms: number) => seekTo((video.current?.currentTime ?? 0) * 1000 + ms);
 
   const changeSpeed = (s: number) => {
+    // Watch together: everyone has to move at the same pace
+    if (SyncPlay.inGroup && s !== 1) {
+      SyncPlay.say('Speed stays at 1× in SyncPlay');
+      return;
+    }
     setSpeed(s);
     if (video.current) video.current.playbackRate = s;
   };
@@ -492,6 +626,10 @@ function PlayerSession({
   }, [toast]);
 
   const playNext = () => {
+    if (SyncPlay.inGroup) {
+      SyncPlay.requestNext();
+      return;
+    }
     if (nextRef.current) onNext(nextRef.current);
   };
 
@@ -522,8 +660,10 @@ function PlayerSession({
   const stateRef = useRef({ overlay, panel, showInfo, error });
   stateRef.current = { overlay, panel, showInfo, error };
 
+  const syncSheetRef = useRef(syncSheet);
+  syncSheetRef.current = syncSheet;
   useTVEventHandler((e: HWEvent) => {
-    if (!active) return;
+    if (!active || syncSheetRef.current) return;
     lastInput.current = Date.now();
     setInputTick(x => x + 1);
     if (e.eventKeyAction !== 0) return;
@@ -545,6 +685,11 @@ function PlayerSession({
         setSeekFlash(x => x + 1);
         return;
     }
+    // Menu (or holding OK): quick options
+    if ((e.eventType === 'menu' || e.eventType === 'longSelect') && (st.panel === 'none' || st.panel === 'quick')) {
+      setPanel(st.panel === 'quick' ? 'none' : 'quick');
+      return;
+    }
     if (!st.overlay && st.panel === 'none') {
       if (e.eventType === 'left') {
         seekBy(-10000);
@@ -552,7 +697,7 @@ function PlayerSession({
       } else if (e.eventType === 'right') {
         seekBy(10000);
         setSeekFlash(x => x + 1);
-      } else if (e.eventType === 'up' || e.eventType === 'down' || e.eventType === 'menu') {
+      } else if (e.eventType === 'up' || e.eventType === 'down') {
         setOverlay(true);
       }
       return;
@@ -565,25 +710,27 @@ function PlayerSession({
 
   // Auto-hide the controls while playing
   useEffect(() => {
-    if (!overlay || !playing || panel !== 'none' || showInfo || error) return;
+    if (!overlay || !playing || panel !== 'none' || showInfo || error || syncSheet) return;
     const t = setTimeout(() => setOverlay(false), 5000);
     return () => clearTimeout(t);
-  }, [overlay, playing, panel, showInfo, error, inputTick]);
+  }, [overlay, playing, panel, showInfo, error, inputTick, syncSheet]);
 
   // Put the highlight where it belongs
   useEffect(() => {
-    if (!active) return;
+    // Menus keep the remote's highlight (the player doesn't take it back)
+    if (!active || syncSheet) return;
     if (error) requestFocus(goBackRef, 80);
     else if (panel !== 'none') return; // the panel focuses its selected row
     else if (overlay) requestFocus(playRef, 60);
     else requestFocus(rootRef, 60);
-  }, [overlay, panel, error, active, ready]);
+  }, [overlay, panel, error, active, ready, syncSheet]);
 
   useEffect(() => {
     if (error) setOverlay(true);
   }, [error]);
 
   useBack(active, () => {
+    if (panel === 'subsearch') return; // the search panel handles Back itself
     if (panel !== 'none') setPanel('none');
     else if (showInfo) setShowInfo(false);
     else if (overlay && !error) setOverlay(false);
@@ -591,6 +738,30 @@ function PlayerSession({
   });
 
   // ---------- UI ----------
+  /** Remote: Menu (or holding OK) opens these */
+  const quickRows: Array<{ label: string; run: () => void }> = [
+    { label: 'Subtitles', run: () => setPanel('subs') },
+    { label: 'Audio', run: () => setPanel('audio') },
+    { label: `Speed · ${speed === 1 ? 'Normal (1x)' : `${speed}x`}`, run: () => setPanel('speed') },
+    { label: `Screen size · ${FIT_LABELS[fit]}`, run: () => cycleFit() },
+    ...(nextEpisode || (SyncPlay.inGroup && SyncPlay.hasNext)
+      ? [{ label: 'Next episode', run: () => {
+          setPanel('none');
+          playNext();
+        } }]
+      : []),
+    ...(cur.itemId !== PLAYER_TEST_ID
+      ? [{ label: SyncPlay.inGroup ? 'Watch together · in a group' : 'Watch together', run: () => {
+          setPanel('none');
+          SyncPlay.openSheet(item);
+        } }]
+      : []),
+    { label: showInfo ? 'Hide info' : 'Info', run: () => {
+      setPanel('none');
+      setOverlay(true);
+      setShowInfo(x => !x);
+    } },
+  ];
   const shownPos = scrub ?? position;
   const audioStreams = (src?.streams ?? []).filter(x => x.type === 'Audio' && !x.isExternal && !isUnplayableAudio(x.codec));
   const subStreams = (src?.subs ?? []).map(x => ({ sub: x, stream: src?.streams.find(s => s.index === x.index) }));
@@ -658,22 +829,47 @@ function PlayerSession({
           scrubbing={scrub !== null}
           speedActive={speed !== 1}
           fitActive={fit !== 0}
-          hasNext={!!nextEpisode}
+          hasNext={!!nextEpisode || (SyncPlay.inGroup && SyncPlay.hasNext)}
           playRef={playRef}
           seekRef={seekRef}
           onSeekFocus={f => (seekFocused.current = f)}
           onPanel={setPanel}
           onInfo={() => setShowInfo(x => !x)}
           onFit={cycleFit}
+          onSync={() => SyncPlay.openSheet(item)}
+          inGroup={SyncPlay.inGroup}
           onNext={playNext}
           onToggle={togglePlay}
           onSeekBy={seekBy}
         />
       ) : null}
 
-      {panel !== 'none' ? (
+      {panel === 'subsearch' && item ? (
+        <SubtitleSearch
+          itemId={item.id}
+          mediaSourceId={src?.mediaSourceId ?? null}
+          onBack={() => setPanel('subs')}
+          onAdded={added => {
+            // Downloaded to the server: start again from here with it switched on
+            Lang.rememberSubtitle(added.language, false, item.seriesId);
+            setPanel('none');
+            setToast('Subtitles added');
+            const v = video.current;
+            const pos = (v?.currentTime ?? 0) * 10000000;
+            onRestart(Math.max(pos, 0), { mediaSourceId: src?.mediaSourceId ?? null, audioIndex: audioRef.current, subtitleIndex: added.index },
+              cur.failedAudio, cur.retries);
+          }}
+        />
+      ) : panel !== 'none' ? (
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', justifyContent: 'flex-end' }]}>
-          {panel === 'speed' ? (
+          {panel === 'quick' ? (
+            <SidePanel
+              title="Quick options"
+              width={360}
+              options={quickRows.map(r => ({ label: r.label, detail: '', selected: false }))}
+              onSelect={i => quickRows[i].run()}
+            />
+          ) : panel === 'speed' ? (
             <SidePanel
               title="Playback speed"
               width={360}
@@ -695,7 +891,7 @@ function PlayerSession({
                 const a = audioStreams[i];
                 setAudioIndex(a.index);
                 applyAudio(a.index);
-                Lang.rememberAudio(a.language);
+                Lang.rememberAudio(a.language, item?.seriesId ?? null);
                 setPanel('none');
               }}
             />
@@ -704,22 +900,31 @@ function PlayerSession({
               title="Subtitles"
               width={400}
               options={[
+                // Missing your language? Search the internet (server's OpenSubtitles plugin)
+                ...(cur.itemId !== PLAYER_TEST_ID ? [{ label: '🔍  Find subtitles online', detail: 'Malayalam, English and more', selected: false }] : []),
                 { label: 'Off', detail: '', selected: subIndex < 0 },
                 ...subStreams.map(({ sub, stream }) => {
                   const [l, d] = stream ? Lang.label(stream) : [sub.title, ''];
                   return { label: l, detail: d, selected: sub.index === subIndex };
                 }),
               ]}
-              onSelect={i => {
+              onSelect={k => {
+                const online = cur.itemId !== PLAYER_TEST_ID ? 1 : 0;
+                if (online && k === 0) {
+                  setPanel('subsearch');
+                  return;
+                }
+                const i = k - online;
+                const seriesId = item?.seriesId ?? null;
                 if (i === 0) {
                   setSubIndex(-1);
                   applySubs(-1);
-                  Lang.rememberSubtitle(null, true);
+                  Lang.rememberSubtitle(null, true, seriesId);
                 } else {
                   const x = subStreams[i - 1];
                   setSubIndex(x.sub.index);
                   applySubs(x.sub.index);
-                  Lang.rememberSubtitle(x.stream?.language ?? x.sub.language, false);
+                  Lang.rememberSubtitle(x.stream?.language ?? x.sub.language, false, seriesId);
                 }
                 setPanel('none');
               }}
@@ -761,6 +966,8 @@ function Overlay(props: {
   onPanel: (p: Panel) => void;
   onInfo: () => void;
   onFit: () => void;
+  onSync: () => void;
+  inGroup: boolean;
   onNext: () => void;
   onToggle: () => void;
   onSeekBy: (ms: number) => void;
@@ -805,6 +1012,7 @@ function Overlay(props: {
         <RoundIcon icon="speed" active={props.speedActive} onPress={() => props.onPanel('speed')} />
         <RoundIcon icon="aspect_ratio" active={props.fitActive} onPress={props.onFit} />
         {props.hasNext ? <RoundIcon icon="skip_next" onPress={props.onNext} /> : null}
+        <RoundIcon icon="groups" active={props.inGroup} onPress={props.onSync} />
         <RoundIcon icon="info" active={showInfo} onPress={props.onInfo} />
       </View>
 

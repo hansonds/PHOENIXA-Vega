@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { api } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
+import { useBack } from '../nav/back';
 import { NovaTextField, NovaTextFieldHandle } from '../components/NovaTextField';
 import { NovaButton, NovaLoader } from '../components/Widgets';
 import { dp, sp } from '../theme/scale';
@@ -9,7 +10,8 @@ import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
 
 const LOGO = require('../../assets/image/logo_stacked.png');
 
-export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
+/** onCancel: adding another profile; Back returns to "Who's watching?" */
+export function LoginScreen({ onLoggedIn, onCancel, active = true }: { onLoggedIn: () => void; onCancel?: (() => void) | null; active?: boolean }) {
   const P = usePalette();
   const [server, setServer] = useState(prefs.server);
   const [user, setUser] = useState('');
@@ -118,6 +120,11 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
     serverRef.current?.focus();
   };
 
+  useBack(active && (!!qcCode || !!onCancel), () => {
+    if (qcCode) cancelQc();
+    else if (!busy) onCancel?.();
+  });
+
   return (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: dp(80) }}>
       {/* Brand side */}
@@ -154,7 +161,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
           </View>
         ) : (
           <View style={{ rowGap: dp(18) }}>
-            <Text style={[NovaType.Title, { color: P.text }]}>Sign in</Text>
+            <Text style={[NovaType.Title, { color: P.text }]}>{onCancel ? 'Add a profile' : 'Sign in'}</Text>
             <NovaTextField
               ref={serverRef}
               value={server}
@@ -180,6 +187,11 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                 <NovaButton text="Quick Connect" icon="qr_code" onPress={quickConnect} />
               </View>
             )}
+            {onCancel && !busy ? (
+              <View style={{ flexDirection: 'row' }}>
+                <NovaButton text="Back to profiles" onPress={onCancel} />
+              </View>
+            ) : null}
           </View>
         )}
       </View>

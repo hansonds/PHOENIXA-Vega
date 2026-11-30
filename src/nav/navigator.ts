@@ -5,7 +5,11 @@ import { TorviaStatus, torvia } from '../data/torvia';
 
 export type Screen =
   | { kind: 'Login' }
+  /** "Who's watching?" */
+  | { kind: 'Profiles' }
   | { kind: 'Home' }
+  /** Every library on one page, plus Favorites (the top bar's "Library") */
+  | { kind: 'Libraries' }
   | { kind: 'Lib'; library: Library }
   | { kind: 'Search' }
   | { kind: 'Favorites' }
@@ -15,7 +19,8 @@ export type Screen =
   | { kind: 'Torvia' }
   | { kind: 'TorviaTitle'; type: string; tmdbId: number; name: string }
   | { kind: 'About' }
-  | { kind: 'Player'; itemId: string; startTicks: number };
+  /** sync: opened by a watch party (SyncPlay); it loads and waits for the group */
+  | { kind: 'Player'; itemId: string; startTicks: number; sync?: boolean };
 
 export interface StackEntry {
   key: number;
@@ -76,6 +81,14 @@ export const nav = {
 
   /** Remembers where you were in each library grid: libraryId -> [sortIndex, itemIndex] */
   libraryPos: new Map<string, [number, number]>(),
+
+  /** Everything that belonged to the previous person starts fresh */
+  clearSession() {
+    libraries = [];
+    torviaStatus = null;
+    nav.libraryPos.clear();
+    emit();
+  },
 
   push(s: Screen) {
     stack = [...stack, entry(s)];

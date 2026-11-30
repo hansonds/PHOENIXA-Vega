@@ -1,5 +1,5 @@
 /* Jellyfin server API, ported 1:1 from Android PHOENIXA (data/JellyfinApi.kt). */
-import { prefs } from './prefs';
+import { Profile, prefs } from './prefs';
 import { Item, Library, MediaStreamInfo, Person, PlaySelection, parseItem, parseStream } from './models';
 import { deviceProfile } from '../player/deviceProfile';
 
@@ -11,7 +11,8 @@ export class ApiException extends Error {
   }
 }
 
-const APP_VERSION = '1.0.0';
+// The real app version (from package.json), so the server's Devices page shows it
+const APP_VERSION: string = require('../../package.json').version ?? '1.0.0';
 const DEVICE_NAME = 'Fire TV (Vega)';
 
 const enc = encodeURIComponent;
@@ -228,6 +229,11 @@ export const api = {
     return `${api.server}/Users/${api.userId}/Images/Primary?maxWidth=120&quality=90`;
   },
 
+  /** A saved person's profile picture (null when they have none) */
+  profileImage(p: Profile, w = 300): string | null {
+    return p.imageTag ? `${p.server.replace(/\/+$/, '')}/Users/${p.userId}/Images/Primary?maxWidth=${w}&quality=90&tag=${p.imageTag}` : null;
+  },
+
   // ---------- Browse ----------
 
   async libraries(): Promise<Library[]> {
@@ -269,6 +275,25 @@ export const api = {
 
   async item(id: string): Promise<Item> {
     return parseItem(await api.getObj(`/Users/${api.userId}/Items/${id}?Fields=${FIELDS},People,Taglines,Studios,MediaSources`));
+  },
+
+  /** Trailers, behind the scenes, deleted scenes… stored with the movie or show (not theme songs) */
+  async extras(id: string): Promise<Item[]> {
+    const get = async (kind: string): Promise<Item[]> => {
+      try {
+        return await api.getItems(`/Items/${id}/${kind}?UserId=${api.userId}&Fields=${FIELDS}`);
+      } catch {
+        try {
+          return await api.getItems(`/Users/${api.userId}/Items/${id}/${kind}?Fields=${FIELDS}`);
+        } catch {
+          return [];
+        }
+      }
+    };
+    const trailers = (await get('LocalTrailers')).map(t => (t.extraType ? t : { ...t, extraType: 'Trailer' }));
+    const features = (await get('SpecialFeatures')).filter(f => f.extraType !== 'ThemeSong' && f.extraType !== 'ThemeVideo');
+    const seen = new Set<string>();
+    return [...trailers, ...features].filter(x => (seen.has(x.id) ? false : (seen.add(x.id), true)));
   },
 
   seasons: (seriesId: string) => api.getItems(`/Shows/${seriesId}/Seasons?UserId=${api.userId}&Fields=${FIELDS}${IMG}`),
@@ -428,4 +453,7 @@ function saveAuth(base: string, o: any) {
   prefs.token = o.AccessToken ?? null;
   prefs.userId = o.User?.Id ?? null;
   prefs.userName = o.User?.Name ?? null;
+  const tag = o.User?.PrimaryImageTag;
+  prefs.userImageTag = tag && tag !== 'null' ? String(tag) : null;
+  prefs.saveCurrentAsProfile();
 }

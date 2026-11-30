@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { FocusManager, useHideSplashScreenCallback } from '@amazon-devices/react-native-kepler';
 import { api } from './data/jellyfin';
-import { loadPrefs, prefs } from './data/prefs';
+import { Profile, loadPrefs, prefs, profileKey } from './data/prefs';
+import { ServerMessages } from './data/serverMessages';
+import { ServerMessageBanner } from './components/ServerMessageBanner';
+import { SyncPlay } from './syncplay/syncplay';
+import { SyncPlayNotice, SyncPlaySheet } from './syncplay/SyncPlayUi';
+import { LibrariesScreen } from './screens/LibrariesScreen';
+import { ProfilesScreen } from './screens/ProfilesScreen';
 import { installBackHandler } from './nav/back';
 import { Screen, StackEntry, nav, useNav } from './nav/navigator';
 import { HomeScreen, homeState } from './screens/HomeScreen';
@@ -29,11 +35,16 @@ export function App() {
       installCrashLog();
       ThemeStore.init();
       UiScale.init();
-      nav.init(api.isLoggedIn ? { kind: 'Home' } : { kind: 'Login' });
+      nav.init(startScreen());
       setReady(true);
       hideSplash();
     })();
-    return installBackHandler();
+    const stopMessages = ServerMessages.watch();
+    const stopBack = installBackHandler();
+    return () => {
+      stopMessages();
+      stopBack();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -41,6 +52,11 @@ export function App() {
   return (
     <ThemedBackground>
       <Screens />
+      {/* Watch together: its menu and its short messages */}
+      <SyncPlaySheet />
+      <SyncPlayNotice />
+      {/* Messages from the server owner, over everything (the player too) */}
+      <ServerMessageBanner />
     </ThemedBackground>
   );
 }
@@ -83,12 +99,52 @@ function installCrashLog() {
   });
 }
 
+/** More than one person on this device: ask who's watching */
+function startScreen(): Screen {
+  const profiles = prefs.profiles;
+  if (profiles.length > 1) return { kind: 'Profiles' };
+  if (api.isLoggedIn) return { kind: 'Home' };
+  if (profiles.length === 1) {
+    prefs.switchTo(profiles[0]);
+    return { kind: 'Home' };
+  }
+  return { kind: 'Login' };
+}
+
+/** Everything that belongs to the signed-in person starts fresh */
+function freshSession() {
+  // A different person now: leave any watch party the previous one was in
+  if (SyncPlay.inGroup) SyncPlay.leave();
+  ServerMessages.clear();
+  homeState.reset();
+  nav.clearSession();
+}
+
 function signOut() {
   const tok = prefs.token;
+  const key = prefs.activeKey;
+  const me = prefs.profiles.find(p => profileKey(p) === key);
   api.logout(tok);
-  prefs.signOut();
-  homeState.reset();
-  nav.reset({ kind: 'Login' });
+  if (me) prefs.removeProfile(me);
+  else prefs.signOut();
+  freshSession();
+  nav.reset(prefs.profiles.length ? { kind: 'Profiles' } : { kind: 'Login' });
+}
+
+function chooseProfile(p: Profile) {
+  const same = profileKey(p) === prefs.activeKey && api.isLoggedIn;
+  prefs.switchTo(p);
+  if (!same) freshSession();
+  if (same && nav.stack.length > 1) nav.back();
+  else nav.reset({ kind: 'Home' });
+}
+
+/** Adding a profile, Back: return to "Who's watching?" (and keep the previous sign-in) */
+function cancelAddProfile() {
+  const list = prefs.profiles;
+  const back = list.find(p => profileKey(p) === prefs.activeKey) ?? list[0];
+  if (back) prefs.switchTo(back);
+  nav.reset({ kind: 'Profiles' });
 }
 
 function renderScreen(s: Screen, active: boolean) {
@@ -96,12 +152,28 @@ function renderScreen(s: Screen, active: boolean) {
     case 'Login':
       return (
         <LoginScreen
+          active={active}
           onLoggedIn={() => {
-            homeState.reset();
+            freshSession();
             nav.reset({ kind: 'Home' });
           }}
+          onCancel={prefs.profiles.length ? cancelAddProfile : null}
         />
       );
+    case 'Profiles':
+      return (
+        <ProfilesScreen
+          active={active}
+          onChoose={chooseProfile}
+          onAdd={() => {
+            prefs.prepareNewSignIn();
+            nav.reset({ kind: 'Login' });
+          }}
+          onBack={nav.stack.length > 1 && api.isLoggedIn ? () => nav.back() : null}
+        />
+      );
+    case 'Libraries':
+      return <LibrariesScreen />;
     case 'Home':
       return <HomeScreen active={active} />;
     case 'Settings':
@@ -123,7 +195,7 @@ function renderScreen(s: Screen, active: boolean) {
     case 'Person':
       return <PersonScreen personId={s.id} name={s.name} active={active} />;
     case 'Player':
-      return <PlayerScreen itemId={s.itemId} startTicks={s.startTicks} active={active} />;
+      return <PlayerScreen itemId={s.itemId} startTicks={s.startTicks} sync={!!s.sync} active={active} />;
   }
 }
 

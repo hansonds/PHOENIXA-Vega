@@ -1,5 +1,5 @@
-import React, { ReactElement } from 'react';
-import { FlatList, View } from 'react-native';
+import React, { ReactElement, RefObject, createRef, useRef, useState } from 'react';
+import { FlatList, View, findNodeHandle } from 'react-native';
 import { Item } from '../data/models';
 import { SCREEN_W, dp } from '../theme/scale';
 import { UiScale, useCardSize } from '../theme/uiScale';
@@ -34,6 +34,25 @@ export function PosterGrid({
   const avail = (width ?? SCREEN_W) - dp(padStart) - dp(padEnd);
   const cols = Math.max(1, Math.floor((avail + dp(hGap)) / (dp(w) + dp(hGap))));
   const cell = (avail - (cols - 1) * dp(hGap)) / cols;
+  // Right at the end of a row goes on to the first poster of the next row (not out of the grid)
+  const refs = useRef(new Map<number, RefObject<any>>()).current;
+  const refFor = (i: number) => {
+    let r = refs.get(i);
+    if (!r) {
+      r = createRef();
+      refs.set(i, r);
+    }
+    return r;
+  };
+  const [wrap, setWrap] = useState<{ i: number; h: number } | null>(null);
+  const onFocusCell = (i: number) => {
+    onFocusIndex?.(i);
+    if (cols > 1 && (i + 1) % cols === 0 && i + 1 < items.length) {
+      const next = refs.get(i + 1)?.current;
+      const h = next ? findNodeHandle(next) : null;
+      if (h && (wrap?.i !== i || wrap.h !== h)) setWrap({ i, h });
+    }
+  };
   return (
     <FlatList
       key={`grid-${cols}`}
@@ -49,15 +68,17 @@ export function PosterGrid({
       initialNumToRender={cols * 3}
       windowSize={7}
       showsVerticalScrollIndicator={false}
+      extraData={wrap}
       renderItem={({ item, index }) => (
         <View style={{ width: cell }}>
           <PosterCard
-            ref={index === 0 ? firstRef : undefined}
+            ref={index === 0 && firstRef ? firstRef : refFor(index)}
             item={item}
             width={w}
             showTitle
             hasTVPreferredFocus={preferredIndex === index}
-            onFocused={() => onFocusIndex?.(index)}
+            onFocused={() => onFocusCell(index)}
+            nextFocusRight={wrap?.i === index ? wrap.h : undefined}
             onPress={() => onPress(item, index)}
           />
         </View>

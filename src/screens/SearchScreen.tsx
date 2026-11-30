@@ -6,7 +6,7 @@ import { nav } from '../nav/navigator';
 import { NovaTextField, NovaTextFieldHandle } from '../components/NovaTextField';
 import { PosterGrid } from '../components/PosterGrid';
 import { TopNav } from '../components/TopNav';
-import { CenterMessage, NovaLoader } from '../components/Widgets';
+import { CenterMessage, SkeletonGrid } from '../components/Widgets';
 import { dp } from '../theme/scale';
 import { SIDE } from '../theme/uiScale';
 
@@ -61,7 +61,7 @@ export function SearchScreen() {
         style={{ marginHorizontal: dp(SIDE), width: dp(620) }}
       />
       {loading && results.length === 0 ? (
-        <NovaLoader />
+        <SkeletonGrid padStart={SIDE} padTop={24} />
       ) : q.length >= 2 && results.length === 0 && !loading ? (
         <CenterMessage title="No results" subtitle="Try a different title" />
       ) : results.length === 0 ? (

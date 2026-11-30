@@ -12,7 +12,7 @@ import { requestFocus } from '../components/focus';
 import { TitleOrLogo } from '../components/TitleOrLogo';
 import { TopNav } from '../components/TopNav';
 import {
-  CenterMessage, LandscapeCard, MetaRow, NovaButton, NovaLoader, PosterCard, SectionTitle,
+  CenterMessage, LandscapeCard, MetaRow, NovaButton, PosterCard, SectionTitle, SkeletonHome,
 } from '../components/Widgets';
 import { SCREEN_H, dp } from '../theme/scale';
 import { Fixed, NovaType, accentH, usePalette } from '../theme/theme';
@@ -280,7 +280,7 @@ export function HomeScreen({ active }: { active: boolean }) {
             }
           />
         ) : (
-          <NovaLoader />
+          <SkeletonHome padStart={SIDE} />
         )}
       </View>
     );

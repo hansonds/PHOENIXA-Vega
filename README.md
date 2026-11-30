@@ -19,10 +19,17 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 ## ✨ Features
 
 - **Sign in** with your server address and username/password, or **Quick Connect** (no typing on the remote).
-- **Home**: featured carousel with title logos and badges, Continue Watching, Next Up, Recently Added for each library, My Favorites.
-- **Library grids** (Recently Added, A–Z, Top Rated, Release Year, Random), **Favorites** with filters, **Search**.
-- **Details**: logo, info, genres, tagline, "Ends at", Version / Audio / Subtitles pickers, seasons and episodes, Cast & Crew, actor pages with biography, More Like This, mark watched and favourite.
-- **Player**: plays the original file straight from your server (no transcoding), audio and subtitle tracks with real language names (your choice is remembered), speed, screen size, synopsis and cast, seek bar with hold-to-scrub, ±10 s, auto-play next episode, watch progress synced to your server.
+- **Profiles**: sign in several people on one TV. PHOENIXA asks **"Who's watching?"** when it starts (with one profile it opens straight to Home). Switch any time from **Profile → Settings**, add or remove people under **Manage profiles**.
+- **Top bar** that never moves: **Home · Library · Search · Add · Profile**, with the clock on the right. **Library** shows every library and Favorites on one page.
+- **Home**: featured carousel with title logos and badges, Continue Watching, Next Up, Recently Added for each library, My Favorites. Grey placeholder cards while pages load.
+- **Library grids** (Recently Added, A–Z, Top Rated, Release Year, Random), **Favorites** with filters, **Search**. Right at the end of a row continues on the next row.
+- **Details**: logo, info, genres, tagline, "Ends at", Version / Audio / Subtitles pickers, seasons and episodes, Cast & Crew, actor pages with biography, More Like This, Watched and Favourite.
+- **Extras**: trailers, behind the scenes, deleted scenes and featurettes stored with the title play right on its page.
+- **Find subtitles online** from a title's Subtitles picker or the player's Subtitles menu: pick Malayalam, English or another language, choose a result, and it's added and switched on (needs the OpenSubtitles plugin on the server and subtitle permission for the user).
+- **Watch together (SyncPlay)**: start or join a watch party from a title page, the Home top bar or the player. Everyone in the group watches the same title at the same moment; pause, play, seek and next episode happen for the whole group. Uses Jellyfin's own SyncPlay, so people on the Jellyfin web page or the official apps can join too.
+- **Messages from the server owner** (Torvia → Push notifications → Send a message) appear as a banner at the top of the screen, even while a movie is playing.
+- **Player**: plays the original file straight from your server (no transcoding), audio and subtitle tracks with real language names. Your language choice is **remembered per series**: pick Malayalam audio with English subtitles once, and every episode of that show starts the same way. Speed, screen size, synopsis and cast, seek bar with hold-to-scrub, ±10 s, auto-play next episode (specials are skipped), watch progress synced to your server.
+- **Quick options**: press **Menu** in the player for subtitles, audio, speed, screen size, next episode, Watch together and info.
 - **Search & Add** for servers with the [Torvia](https://github.com/hansonds/Torvia-Jellyfin) plugin: search, filter releases, add to TorBox, My adds.
 - **11 colour themes**, card size, streaming quality, auto-play and carousel settings, **About** page.
 
@@ -82,6 +89,11 @@ Submission files and instructions are in [STORE.md](STORE.md); store pictures ar
 | Home banner | **◀ ▶** on the edge buttons | Previous / next featured title |
 | Home rows | **▲** on the first row | Jump to the banner, then the top bar |
 | Home rows | **Back** | Jump to the banner |
+| Player (controls hidden) | **OK** | Play / pause and show controls |
+| Player (controls hidden) | **◀ ▶** | Rewind / forward 10 s |
+| Player seek bar | **◀ ▶** (hold) | Scrub. Holding speeds up to 30 s steps |
+| Player | **⏯ / ⏪ / ⏩** media keys | Play-pause / rewind / fast-forward (always work) |
+| Player | **Menu** | Quick options: subtitles, audio, speed, screen size, next episode, Watch together |
 | Text boxes | **OK** | Open the keyboard |
 
 ## 🙏 Credits

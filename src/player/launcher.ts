@@ -1,12 +1,26 @@
 import { api } from '../data/jellyfin';
 import { Item, PlaySelection } from '../data/models';
 import { nav } from '../nav/navigator';
+import { SyncPlay, sameId } from '../syncplay/syncplay';
 
 /** Last selection chosen on a details page, handed to the player (Android passes it in the Intent). */
 export let pendingSelection: PlaySelection | null = null;
 
 /** Plays a movie/episode directly; for a series or season it finds the next episode to watch. */
 export async function play(item: Item, fromStart = false, sel: PlaySelection | null = null, onError?: (msg: string) => void) {
+  // In a watch party, Play starts it for everyone in the group
+  if (SyncPlay.inGroup) {
+    // The title the group is already watching: just go back to it, in sync
+    if (sameId(item.id, SyncPlay.currentItemId)) {
+      const r = SyncPlay.rejoinPosition();
+      if (r) {
+        nav.push({ kind: 'Player', itemId: r.itemId, startTicks: r.startTicks, sync: true });
+        return;
+      }
+    }
+    SyncPlay.playForEveryone(item, fromStart);
+    return;
+  }
   try {
     let target: Item | null;
     if (item.type === 'Series') {

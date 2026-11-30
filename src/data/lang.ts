@@ -76,19 +76,30 @@ function label(s: MediaStreamInfo): [string, string] {
   return [main, detail.join(' · ')];
 }
 
-function rememberAudio(language: string | null | undefined) {
-  if (name(language) !== null) prefs.audioLang = language ?? null;
+function rememberAudio(language: string | null | undefined, seriesId: string | null = null) {
+  if (name(language) === null || !language) return;
+  prefs.audioLang = language;
+  if (seriesId) prefs.setSeriesAudio(seriesId, language);
 }
 
 /** null language with off=true means "subtitles off" */
-function rememberSubtitle(language: string | null | undefined, off: boolean) {
-  if (off) prefs.subLang = 'off';
-  else if (name(language) !== null) prefs.subLang = language ?? null;
+function rememberSubtitle(language: string | null | undefined, off: boolean, seriesId: string | null = null) {
+  let v: string;
+  if (off) v = 'off';
+  else if (name(language) !== null && language) v = language;
+  else return;
+  prefs.subLang = v;
+  if (seriesId) prefs.setSeriesSub(seriesId, v);
 }
 
-/** Which audio stream to use: your remembered language if this file has it, else the server default. */
-function pickAudio(streams: MediaStreamInfo[], serverDefault: number | null): number | null {
+/** Which audio stream to use: the language picked for this series, else your last pick, else the server default. */
+function pickAudio(streams: MediaStreamInfo[], serverDefault: number | null, seriesId: string | null = null): number | null {
   const audio = streams.filter(s => s.type === 'Audio');
+  const forSeries = seriesId ? prefs.seriesAudio(seriesId) : null;
+  if (forSeries) {
+    const m = audio.find(s => same(s.language, forSeries));
+    if (m) return m.index;
+  }
   const want = prefs.audioLang;
   if (want) {
     const m = audio.find(s => same(s.language, want));
@@ -98,9 +109,11 @@ function pickAudio(streams: MediaStreamInfo[], serverDefault: number | null): nu
 }
 
 /** Which subtitle stream to use (-1 = off). */
-function pickSubtitle(streams: MediaStreamInfo[], serverDefault: number | null): number {
+function pickSubtitle(streams: MediaStreamInfo[], serverDefault: number | null, seriesId: string | null = null): number {
   const subs = streams.filter(s => s.type === 'Subtitle');
-  const want = prefs.subLang;
+  const forSeries = seriesId ? prefs.seriesSub(seriesId) : null;
+  // A series choice only counts if this episode has that language (or it was "off")
+  const want = forSeries !== null && (forSeries === 'off' || subs.some(s => same(s.language, forSeries))) ? forSeries : prefs.subLang;
   if (want === null) return serverDefault ?? -1;
   if (want === 'off') return subs.find(s => s.isForced && s.index === serverDefault)?.index ?? -1;
   const match = subs.filter(s => same(s.language, want));

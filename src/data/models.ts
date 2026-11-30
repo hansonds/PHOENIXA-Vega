@@ -174,6 +174,10 @@ export interface Item {
   endDate: string | null;
   locations: string[];
   mediaSources: MediaSourceInfo[];
+  /** For extras: Trailer, BehindTheScenes, DeletedScene… */
+  extraType: string | null;
+  /** Trailers on the web (YouTube links) */
+  remoteTrailers: string[];
 }
 
 export const isSeries = (i: Item) => i.type === 'Series';
@@ -291,5 +295,7 @@ export function parseItem(o: J): Item {
     endDate: str(o, 'EndDate'),
     locations: strList(o.ProductionLocations),
     mediaSources: sources,
+    extraType: str(o, 'ExtraType'),
+    remoteTrailers: Array.isArray(o.RemoteTrailers) ? o.RemoteTrailers.map((t: J) => t?.Url).filter((u: unknown) => typeof u === 'string' && u) : [],
   };
 }

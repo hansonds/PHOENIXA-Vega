@@ -176,7 +176,7 @@ export function ShimmerBox({ style }: { style?: StyleProp<ViewStyle> }) {
 
 const fill = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
 
-export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTitle = false, hasTVPreferredFocus, onFocused, nextFocusUp, ref }: {
+export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTitle = false, hasTVPreferredFocus, onFocused, nextFocusUp, nextFocusRight, ref }: {
   item: Item;
   onPress: () => void;
   width?: number;
@@ -184,6 +184,8 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
   hasTVPreferredFocus?: boolean;
   onFocused?: () => void;
   nextFocusUp?: number;
+  /** Grids: right at the end of a row goes on to the next row */
+  nextFocusRight?: number;
 } & { ref?: React.Ref<any> }) {
   const P = usePalette();
   const poster = api.poster(item, 360);
@@ -197,6 +199,7 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
         hasTVPreferredFocus={hasTVPreferredFocus}
         onFocused={onFocused}
         nextFocusUp={nextFocusUp}
+        nextFocusRight={nextFocusRight}
       >
         {() => (
           <View style={{ flexGrow: 1 }}>
@@ -388,6 +391,53 @@ export function CardRow<T>({ title, data, keyOf, gap = 18, render, style }: {
         ItemSeparatorComponent={() => <View style={{ width: dp(gap) }} />}
         renderItem={({ item, index }: { item: T; index: number }) => <>{render(item, index)}</>}
       />
+    </View>
+  );
+}
+
+// ---------- Placeholder cards while a page loads ----------
+
+/** Grey poster placeholders in a grid (library, favorites, search) */
+export function SkeletonGrid({ padStart = 56, padTop = 18 }: { padStart?: number; padTop?: number }) {
+  const w = UiScale.posterWidth;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingLeft: dp(padStart), paddingRight: dp(padStart), paddingTop: dp(padTop), columnGap: dp(20), rowGap: dp(22) }}>
+      {Array.from({ length: 16 }).map((_, i) => (
+        <View key={i} style={{ width: dp(w) }}>
+          <ShimmerBox style={{ width: dp(w), aspectRatio: 2 / 3, borderRadius: dp(14) }} />
+          <ShimmerBox style={{ width: dp(w * 0.7), height: dp(12), borderRadius: dp(6), marginTop: dp(10) }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Grey banner and rows placeholders (Home) */
+export function SkeletonHome({ padStart = 56 }: { padStart?: number }) {
+  const lw = UiScale.landscapeWidth;
+  const pw = UiScale.posterWidth;
+  return (
+    <View style={{ paddingLeft: dp(padStart), paddingTop: dp(24) }}>
+      <ShimmerBox style={{ width: dp(360), height: dp(56), borderRadius: dp(12) }} />
+      <ShimmerBox style={{ width: dp(520), height: dp(14), borderRadius: dp(7), marginTop: dp(16) }} />
+      <ShimmerBox style={{ width: dp(460), height: dp(14), borderRadius: dp(7), marginTop: dp(8) }} />
+      <View style={{ flexDirection: 'row', columnGap: dp(14), marginTop: dp(22) }}>
+        <ShimmerBox style={{ width: dp(130), height: dp(48), borderRadius: dp(24) }} />
+        <ShimmerBox style={{ width: dp(150), height: dp(48), borderRadius: dp(24) }} />
+      </View>
+      {[true, false].map((landscape, r) => (
+        <View key={r} style={{ marginTop: dp(30) }}>
+          <ShimmerBox style={{ width: dp(200), height: dp(18), borderRadius: dp(9) }} />
+          <View style={{ flexDirection: 'row', columnGap: dp(18), marginTop: dp(14), overflow: 'hidden' }}>
+            {Array.from({ length: 8 }).map((_, i) => (
+              <ShimmerBox
+                key={i}
+                style={{ width: dp(landscape ? lw : pw), aspectRatio: landscape ? 16 / 9 : 2 / 3, borderRadius: dp(14) }}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }

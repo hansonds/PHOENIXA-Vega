@@ -12,7 +12,7 @@ import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, THEMES, ThemeStore, accentDiag, alpha, usePalette } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION: string = require('../../package.json').version ?? '1.0.0';
 const BITRATES = [0, 120, 60, 40, 20, 10, 4];
 
 export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; active: boolean }) {
@@ -40,6 +40,13 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
           <View style={{ height: dp(4) }} />
 
           <InfoCard title="Signed in as" value={prefs.userName ?? '—'} sub={prefs.server} />
+
+          <SettingRow
+            title="Profile"
+            sub="Switch to someone else, or add a person to this device"
+            value={prefs.profiles.length > 1 ? `${prefs.profiles.length} profiles ›` : 'Add ›'}
+            onPress={() => nav.push({ kind: 'Profiles' })}
+          />
 
           <SettingRow
             title="Direct play only"

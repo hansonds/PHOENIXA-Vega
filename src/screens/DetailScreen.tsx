@@ -14,6 +14,9 @@ import { FocusSurface } from '../components/FocusSurface';
 import { OptionSheet } from '../components/OptionSheet';
 import { requestFocus } from '../components/focus';
 import { TitleOrLogo } from '../components/TitleOrLogo';
+import { SubtitleSearch } from '../components/SubtitleSearch';
+import { SyncPlayButton } from '../syncplay/SyncPlayUi';
+import { useSyncPlay } from '../syncplay/syncplay';
 import {
   CardRow, CenterMessage, GlassChip, LandscapeCard, MetaRow, NovaButton, NovaLoader, PersonCard, PosterCard,
   ProgressBar, SectionTitle, clockText, formatRuntime,
@@ -22,7 +25,7 @@ import { SCREEN_H, dp, sp } from '../theme/scale';
 import { NovaType, alpha, usePalette, Fixed } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
-type Sheet = 'version' | 'audio' | 'subs' | null;
+type Sheet = 'version' | 'audio' | 'subs' | 'subsearch' | null;
 
 export function DetailScreen({ itemId, active }: { itemId: string; active: boolean }) {
   const P = usePalette();
@@ -34,6 +37,9 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   const [episodes, setEpisodes] = useState<Item[]>([]);
   const [similar, setSimilar] = useState<Item[]>([]);
   const [children, setChildren] = useState<Item[]>([]);
+  const [extras, setExtras] = useState<Item[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  useSyncPlay();
   const [nextUp, setNextUp] = useState<Item | null>(null);
   // Version / audio / subtitle choices for movies & episodes
   const [srcIdx, setSrcIdx] = useState(0);
@@ -52,6 +58,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       const it = await api.item(itemId);
       setItem(it);
       const simP = api.similar(itemId).catch(() => [] as Item[]);
+      const extP = isCollection(it) ? Promise.resolve([] as Item[]) : api.extras(itemId).catch(() => [] as Item[]);
       if (isSeries(it)) {
         const s = await api.seasons(it.id).catch(() => [] as Item[]);
         setSeasons(s);
@@ -63,6 +70,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       }
       if (isCollection(it)) setChildren(await api.children(it.id).catch(() => [] as Item[]));
       setSimilar(isCollection(it) ? [] : await simP);
+      setExtras(await extP);
     } catch (e: any) {
       setError(e?.message ?? "Couldn't load");
     }
@@ -91,7 +99,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
 
   // After a picker closes, put the highlight back on its chip
   useEffect(() => {
-    if (sheet === null && lastSheet.current) requestFocus(chipRefs[lastSheet.current], 60);
+    if (sheet === null && lastSheet.current && lastSheet.current !== 'subsearch') requestFocus(chipRefs[lastSheet.current], 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheet]);
 
@@ -103,9 +111,9 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   const src = it.mediaSources[srcIdx];
   const isMovieLike = !isSeries(it) && !!src;
 
-  const wantedAudio = src ? audioSel ?? Lang.pickAudio(src.streams, src.defaultAudioIndex) : null;
+  const wantedAudio = src ? audioSel ?? Lang.pickAudio(src.streams, src.defaultAudioIndex, it.seriesId) : null;
   const aIdx = src ? effectiveAudio(src.streams, wantedAudio, Lang.same) : null;
-  const sIdx = src ? subSel ?? Lang.pickSubtitle(src.streams, src.defaultSubtitleIndex) : -1;
+  const sIdx = src ? subSel ?? Lang.pickSubtitle(src.streams, src.defaultSubtitleIndex, it.seriesId) : -1;
 
   const onPlay = (fromStart: boolean) => {
     const sel: PlaySelection | null = isMovieLike ? { mediaSourceId: src!.id, audioIndex: aIdx, subtitleIndex: sIdx } : null;
@@ -260,6 +268,25 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
           </View>
         ) : null}
 
+        {extras.length ? (
+          <CardRow
+            title={`Extras · ${extras.length}`}
+            data={extras}
+            keyOf={e => e.id}
+            style={{ paddingTop: dp(12) }}
+            render={e => (
+              <View style={{ width: dp(UiScale.landscapeWidth) }}>
+                <LandscapeCard item={e} onPress={() => nav.push({ kind: 'Player', itemId: e.id, startTicks: 0 })} />
+                <View style={{ height: dp(8) }} />
+                <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(14), color: P.text }]}>{e.name}</Text>
+                <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>
+                  {extraLabel(e.extraType) + (e.runTimeTicks > 0 ? ' · ' + formatRuntime(Math.max(1, runtimeMinutes(e))) : '')}
+                </Text>
+              </View>
+            )}
+          />
+        ) : null}
+
         {cast.length ? (
           <CardRow
             title="Cast & Crew"
@@ -283,6 +310,14 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       </ScrollView>
 
       {sheet && src && active ? renderSheet() : null}
+
+      {notice ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: dp(40), left: 0, right: 0, alignItems: 'center' }}>
+          <Text style={[NovaType.Button, { color: '#FFFFFF', backgroundColor: alpha(P.bgDeep, 0.8), borderRadius: dp(20), paddingHorizontal: dp(18), paddingVertical: dp(8) }]}>
+            {notice}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 
@@ -320,10 +355,30 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
           })}
           onSelect={i => {
             setAudioSel(list[i].index);
-            Lang.rememberAudio(list[i].language);
+            Lang.rememberAudio(list[i].language, it.seriesId);
             setSheet(null);
           }}
           onDismiss={() => setSheet(null)}
+        />
+      );
+    }
+    if (sheet === 'subsearch') {
+      return (
+        <SubtitleSearch
+          dim
+          itemId={it.id}
+          mediaSourceId={src.id}
+          onBack={() => setSheet('subs')}
+          onAdded={added => {
+            // Show it in the list and choose it for playback
+            api.item(it.id).then(setItem).catch(() => {});
+            setSubSel(added.index);
+            Lang.rememberSubtitle(added.language, false, it.seriesId);
+            lastSheet.current = 'subs';
+            setSheet(null);
+            setNotice('Subtitles added');
+            setTimeout(() => setNotice(null), 2000);
+          }}
         />
       );
     }
@@ -332,6 +387,8 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       <OptionSheet
         title="Subtitles"
         options={[
+          // First: missing your language? Search the internet (server's OpenSubtitles plugin)
+          { label: '🔍  Find subtitles online', detail: 'Malayalam, English and more', selected: false },
           { label: 'Off', detail: '', selected: sIdx === -1 },
           ...subs.map(x => {
             const [m, d] = Lang.label(x);
@@ -339,9 +396,14 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
             return { label: m, detail: picture ? `${d} · Can't show on this TV` : d, selected: x.index === sIdx };
           }),
         ]}
-        onSelect={i => {
+        onSelect={k => {
+          if (k === 0) {
+            setSheet('subsearch');
+            return;
+          }
+          const i = k - 1;
           setSubSel(i === 0 ? -1 : subs[i - 1].index);
-          Lang.rememberSubtitle(i === 0 ? null : subs[i - 1].language, i === 0);
+          Lang.rememberSubtitle(i === 0 ? null : subs[i - 1].language, i === 0, it.seriesId);
           setSheet(null);
         }}
         onDismiss={() => setSheet(null)}
@@ -390,14 +452,17 @@ function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onFocusRow }: {
   else label = 'Play';
   const canFromStart = !isSeries(item) && item.playbackPositionTicks > 0 && !item.played;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: dp(14) }}>
+    // The buttons stay inside the page and move to a second line if they don't fit (never cut or squeezed)
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: dp(12), rowGap: dp(12) }}>
       <NovaButton ref={playRef} text={label.trim()} icon="play" primary hasTVPreferredFocus onFocused={onFocusRow} onPress={() => onPlay(false)} />
       {canFromStart ? <NovaButton text="From Start" icon="replay" onFocused={onFocusRow} onPress={() => onPlay(true)} /> : null}
+      {/* Watch together: watch this with other people on the server, in sync */}
+      {!isCollection(item) ? <SyncPlayButton item={item} onFocused={onFocusRow} /> : null}
       {isEpisode(item) && item.seriesId ? (
         <NovaButton text="Go to Series" icon="tv" onFocused={onFocusRow} onPress={() => nav.push({ kind: 'Detail', itemId: item.seriesId! })} />
       ) : null}
       <NovaButton
-        text=""
+        text="Watched"
         icon={item.played ? 'check_circle' : 'check_circle_outline'}
         onFocused={onFocusRow}
         onPress={() => {
@@ -407,7 +472,7 @@ function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onFocusRow }: {
         }}
       />
       <NovaButton
-        text=""
+        text="Favourite"
         icon={item.isFavorite ? 'favorite' : 'favorite_border'}
         onFocused={onFocusRow}
         onPress={() => {
@@ -446,4 +511,20 @@ function SeasonTab({ name, selected, onSelect }: { name: string; selected: boole
       )}
     </FocusSurface>
   );
+}
+
+/** Friendly name for a kind of extra */
+function extraLabel(type: string | null): string {
+  switch (type) {
+    case 'Trailer': return 'Trailer';
+    case 'BehindTheScenes': return 'Behind the scenes';
+    case 'DeletedScene': return 'Deleted scene';
+    case 'Featurette': return 'Featurette';
+    case 'Interview': return 'Interview';
+    case 'Scene': return 'Scene';
+    case 'Sample': return 'Sample';
+    case 'Short': return 'Short';
+    case 'Clip': return 'Clip';
+    default: return 'Extra';
+  }
 }

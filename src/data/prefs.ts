@@ -28,7 +28,28 @@ interface Values {
   deviceId: string | null;
   /** Reason for the last crash, shown in Settings (helps fixing it) */
   lastCrash: string | null;
+  /** Profile picture tag of the signed-in person */
+  userImageTag: string | null;
+  /** Audio / subtitle language picked for one series (so every episode of it starts the same way) */
+  seriesAudio: Record<string, string>;
+  seriesSub: Record<string, string>;
+  /** Every saved sign-in ("Who's watching?"); null = not set up yet */
+  profiles: Profile[] | null;
+  /** Server messages already shown, per profile */
+  seenMessages: Record<string, string[]>;
 }
+
+/** One saved sign-in ("Who's watching?") */
+export interface Profile {
+  server: string;
+  userId: string;
+  userName: string;
+  token: string;
+  deviceId: string;
+  imageTag: string | null;
+}
+
+export const profileKey = (p: { server: string; userId: string }) => `${p.server}|${p.userId}`;
 
 const defaults: Values = {
   server: '',
@@ -46,6 +67,11 @@ const defaults: Values = {
   theme: 1,
   deviceId: null,
   lastCrash: null,
+  userImageTag: null,
+  seriesAudio: {},
+  seriesSub: {},
+  profiles: null,
+  seenMessages: {},
 };
 
 const KEY = 'phoenixa.prefs';
@@ -106,10 +132,83 @@ class PrefsImpl {
   get lastCrash() { return values.lastCrash; }
   set lastCrash(v: string | null) { values.lastCrash = v; save(); }
 
+  set deviceId(v: string) { values.deviceId = v; save(); }
+  get userImageTag() { return values.userImageTag; }
+  set userImageTag(v: string | null) { values.userImageTag = v; save(); }
+
+  seriesAudio(seriesId: string): string | null { return values.seriesAudio[seriesId] ?? null; }
+  seriesSub(seriesId: string): string | null { return values.seriesSub[seriesId] ?? null; }
+  setSeriesAudio(seriesId: string, lang: string) { values.seriesAudio = { ...values.seriesAudio, [seriesId]: lang }; save(); }
+  setSeriesSub(seriesId: string, lang: string) { values.seriesSub = { ...values.seriesSub, [seriesId]: lang }; save(); }
+
+  /** Server messages already shown to the active profile (null = never checked) */
+  seenMessages(): string[] | null { return values.seenMessages[this.activeKey ?? ''] ?? null; }
+  saveSeenMessages(ids: string[]) { values.seenMessages = { ...values.seenMessages, [this.activeKey ?? '']: ids.slice(-60) }; save(); }
+
+  // ---------- Profiles ----------
+
+  private currentProfile(): Profile | null {
+    if (!values.userId || !values.token) return null;
+    return {
+      server: values.server, userId: values.userId, userName: values.userName ?? 'User',
+      token: values.token, deviceId: this.deviceId, imageTag: values.userImageTag,
+    };
+  }
+
+  /** Every saved sign-in. The first time, the current sign-in becomes the first profile. */
+  get profiles(): Profile[] {
+    if (values.profiles === null) {
+      const cur = this.currentProfile();
+      if (!cur) return [];
+      values.profiles = [cur];
+      save();
+    }
+    return values.profiles.filter(p => p.token && p.userId);
+  }
+
+  get activeKey(): string | null {
+    const c = this.currentProfile();
+    return c ? profileKey(c) : null;
+  }
+
+  /** After a sign-in: add (or update) the signed-in person in the profile list */
+  saveCurrentAsProfile() {
+    const cur = this.currentProfile();
+    if (!cur) return;
+    values.profiles = [...this.profiles.filter(p => profileKey(p) !== profileKey(cur)), cur];
+    save();
+  }
+
+  /** Makes a saved profile the active one */
+  switchTo(p: Profile) {
+    values.server = p.server;
+    values.userId = p.userId;
+    values.userName = p.userName;
+    values.token = p.token;
+    values.deviceId = p.deviceId;
+    values.userImageTag = p.imageTag;
+    save();
+  }
+
+  /** Before signing in someone new: their own device id (the previous one is kept in its profile) */
+  prepareNewSignIn() {
+    void this.profiles; // makes sure the current sign-in is saved as a profile first
+    values.deviceId = uuid();
+    save();
+  }
+
+  removeProfile(p: Profile) {
+    const key = profileKey(p);
+    values.profiles = this.profiles.filter(x => profileKey(x) !== key);
+    if (this.activeKey === key) this.signOut();
+    else save();
+  }
+
   signOut() {
     values.userId = null;
     values.token = null;
     values.userName = null;
+    values.userImageTag = null;
     save();
   }
 }

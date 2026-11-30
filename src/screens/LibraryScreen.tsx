@@ -6,7 +6,7 @@ import { nav } from '../nav/navigator';
 import { PageHeader, SortChip } from '../components/PageHeader';
 import { PosterGrid } from '../components/PosterGrid';
 import { TopNav } from '../components/TopNav';
-import { CenterMessage, NovaLoader } from '../components/Widgets';
+import { CenterMessage, SkeletonGrid } from '../components/Widgets';
 import { SIDE } from '../theme/uiScale';
 
 const SORTS = [
@@ -70,7 +70,7 @@ export function LibraryScreen({ lib }: { lib: Library }) {
       {items.length === 0 && error ? (
         <CenterMessage title="Couldn't load library" subtitle={error} />
       ) : items.length === 0 && total < 0 ? (
-        <NovaLoader />
+        <SkeletonGrid padStart={SIDE} />
       ) : items.length === 0 ? (
         <CenterMessage title="Nothing here yet" />
       ) : (

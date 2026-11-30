@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { api } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
-import { Screen, nav, sameScreen, useNav } from '../nav/navigator';
+import { Screen, nav, useNav } from '../nav/navigator';
+import { SyncPlayButton } from '../syncplay/SyncPlayUi';
 import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, accentDiag, alpha, usePalette } from '../theme/theme';
 import { FocusSurface } from './FocusSurface';
@@ -17,103 +18,102 @@ export function NovaWordmark({ size = 64 }: { size?: number }) {
 }
 
 /**
- * The always-visible top bar: Search, Home, Favorites, Search & Add, every library,
- * Settings, your profile picture and a small clock.
+ * The always-visible top bar, the same five places in the same spot on every page:
+ * Home · Library · Search · Add (Torvia servers) · Profile. Logo on the left; the clock
+ * (and on Home a Watch together button) on the right.
  */
 export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusInside?: () => void }) {
   useNav();
-  const P = usePalette();
   // Opened from the top bar: keep the highlight on the selected pill
   const [focusSelected] = useState(() => {
     const v = nav.focusNavOnEnter;
     nav.focusNavOnEnter = false;
     return v;
   });
-  const libs = nav.libraries.filter(l => ['movies', 'tvshows', 'boxsets', null, 'homevideos'].includes(l.collectionType));
-  const is = (s: Screen) => sameScreen(selected, s);
-  const tv = nav.torvia;
+  const P = usePalette();
+  const k = selected.kind;
+  const inLibrary = k === 'Libraries' || k === 'Lib' || k === 'Favorites';
+  const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About';
+  const inAdd = k === 'Torvia' || k === 'TorviaTitle';
+  const items: Array<{ text: string; icon: IconName | null; avatar?: boolean; sel: boolean; go: () => void }> = [
+    { text: 'Home', icon: 'home', sel: k === 'Home', go: () => k !== 'Home' && nav.tab({ kind: 'Home' }) },
+    { text: 'Library', icon: 'video_library', sel: inLibrary, go: () => k !== 'Libraries' && nav.tab({ kind: 'Libraries' }) },
+    { text: 'Search', icon: 'search', sel: k === 'Search', go: () => k !== 'Search' && nav.tab({ kind: 'Search' }) },
+  ];
+  // Only on servers with the Torvia plugin
+  if (nav.torvia) items.push({ text: 'Add', icon: 'add_circle_outline', sel: inAdd, go: () => k !== 'Torvia' && nav.tab({ kind: 'Torvia' }) });
+  items.push({ text: 'Profile', icon: null, avatar: true, sel: inProfile, go: () => k !== 'Settings' && nav.tab({ kind: 'Settings' }) });
 
   return (
-    <View style={{ width: '100%' }}>
-      {/* Small clock in the top-right corner, above the bar */}
-      <View style={{ position: 'absolute', top: dp(6), right: dp(52) }}>
-        <Clock />
+    <View
+      style={{
+        width: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingLeft: dp(44),
+        paddingRight: dp(48),
+        paddingTop: dp(18),
+        paddingBottom: dp(8),
+      }}
+    >
+      <View style={{ flex: 1, alignItems: 'flex-start' }}>
+        <NovaWordmark />
       </View>
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          paddingLeft: dp(44),
-          paddingRight: dp(48),
-          paddingTop: dp(18),
-          paddingBottom: dp(8),
+          columnGap: dp(4),
+          padding: dp(5),
+          borderRadius: dp(26),
+          backgroundColor: alpha(P.surface, 0.36),
+          borderWidth: dp(1),
+          borderColor: Fixed.stroke,
         }}
       >
-        <NovaWordmark />
-        <View style={{ width: dp(22) }} />
-        <View style={{ flex: 1, flexDirection: 'row' }}>
-          <View
-            style={{
-              borderRadius: dp(26),
-              backgroundColor: alpha(P.surface, 0.36),
-              borderWidth: dp(1),
-              borderColor: Fixed.stroke,
-              maxWidth: '100%',
-              overflow: 'hidden',
-            }}
-          >
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: dp(5), columnGap: dp(4), alignItems: 'center' }}>
-              <NavIcon icon="search" selected={is({ kind: 'Search' })} preferred={focusSelected && is({ kind: 'Search' })}
-                onFocused={onFocusInside} onPress={() => !is({ kind: 'Search' }) && nav.tab({ kind: 'Search' })} />
-              <NavPill text="Home" selected={is({ kind: 'Home' })} preferred={focusSelected && is({ kind: 'Home' })}
-                onFocused={onFocusInside} onPress={() => !is({ kind: 'Home' }) && nav.tab({ kind: 'Home' })} />
-              <NavIcon
-                icon={is({ kind: 'Favorites' }) ? 'favorite' : 'favorite_border'}
-                selected={is({ kind: 'Favorites' })}
-                preferred={focusSelected && is({ kind: 'Favorites' })}
-                onFocused={onFocusInside}
-                onPress={() => !is({ kind: 'Favorites' }) && nav.tab({ kind: 'Favorites' })}
-              />
-              {tv ? (
-                <NavPill text={tv.buttonLabel} selected={is({ kind: 'Torvia' })} preferred={focusSelected && is({ kind: 'Torvia' })}
-                  onFocused={onFocusInside} onPress={() => !is({ kind: 'Torvia' }) && nav.tab({ kind: 'Torvia' })} />
-              ) : null}
-              {libs.map(lib => {
-                const s: Screen = { kind: 'Lib', library: lib };
-                return (
-                  <NavPill key={lib.id} text={lib.name} selected={is(s)} preferred={focusSelected && is(s)}
-                    onFocused={onFocusInside} onPress={() => !is(s) && nav.tab(s)} />
-                );
-              })}
-            </ScrollView>
-          </View>
-        </View>
-        <View style={{ width: dp(16) }} />
-        <NavIcon icon="settings" selected={is({ kind: 'Settings' })} preferred={focusSelected && is({ kind: 'Settings' })}
-          onFocused={onFocusInside} onPress={() => !is({ kind: 'Settings' }) && nav.tab({ kind: 'Settings' })} />
-        <View style={{ width: dp(10) }} />
-        <Avatar />
+        {items.map(it => (
+          <NavPill
+            key={it.text}
+            text={it.text}
+            icon={it.icon}
+            avatar={!!it.avatar}
+            selected={it.sel}
+            preferred={focusSelected && it.sel}
+            onFocused={onFocusInside}
+            onPress={it.go}
+          />
+        ))}
+      </View>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>
+        {/* Home: Watch together (SyncPlay) as its own round button, between the menu and the clock */}
+        {k === 'Home' ? (
+          <>
+            <SyncPlayButton item={null} label={false} onFocused={onFocusInside} />
+            <View style={{ width: dp(22) }} />
+          </>
+        ) : null}
+        <Clock big />
       </View>
     </View>
   );
 }
 
-function Avatar() {
+function Avatar({ size }: { size: number }) {
   const P = usePalette();
   const [imgOk, setImgOk] = useState(true);
   return (
     <View
       style={{
-        width: dp(38), height: dp(38), borderRadius: dp(19), overflow: 'hidden',
+        width: dp(size), height: dp(size), borderRadius: dp(size / 2), overflow: 'hidden',
         experimental_backgroundImage: accentDiag(P), alignItems: 'center', justifyContent: 'center',
       }}
     >
-      <Text style={[NovaType.Button, { color: P.onFocus }]}>{(prefs.userName ?? '?').slice(0, 1).toUpperCase()}</Text>
+      <Text style={[NovaType.Label, { color: P.onFocus }]}>{(prefs.userName ?? '?').slice(0, 1).toUpperCase()}</Text>
       {imgOk ? (
         <Image
           source={{ uri: api.userImage() }}
           onError={() => setImgOk(false)}
-          style={{ position: 'absolute', width: dp(38), height: dp(38) }}
+          style={{ position: 'absolute', width: dp(size), height: dp(size) }}
           resizeMode="cover"
         />
       ) : null}
@@ -121,57 +121,38 @@ function Avatar() {
   );
 }
 
-function NavPill({ text, selected, preferred, onPress, onFocused }: {
-  text: string; selected: boolean; preferred: boolean; onPress: () => void; onFocused?: () => void;
+function NavPill({ text, icon, avatar, selected, preferred, onPress, onFocused }: {
+  text: string; icon: IconName | null; avatar: boolean; selected: boolean; preferred: boolean; onPress: () => void; onFocused?: () => void;
 }) {
   const P = usePalette();
   return (
-    <FocusSurface onPress={onPress} radius={22} focusedScale={1.04} borderWidth={0} glow={false}
+    <FocusSurface onPress={onPress} radius={22} focusedScale={1.06} borderWidth={0} glow={false}
       hasTVPreferredFocus={preferred} onFocused={onFocused}>
-      {focused => (
-        <View
-          style={{
-            height: dp(40),
-            paddingHorizontal: dp(16),
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: focused ? P.focus : undefined,
-            experimental_backgroundImage:
-              !focused && selected ? `linear-gradient(to right, ${alpha(P.accent, 0.25)} 0%, ${alpha(P.accent2, 0.25)} 100%)` : undefined,
-          }}
-        >
-          <Text numberOfLines={1} style={[NovaType.Button, { color: focused ? P.onFocus : selected ? P.text : P.textDim }]}>{text}</Text>
-        </View>
-      )}
+      {focused => {
+        const tint = focused ? P.onFocus : selected ? P.text : P.textDim;
+        return (
+          <View
+            style={{
+              height: dp(40),
+              paddingHorizontal: dp(16),
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: focused ? P.focus : undefined,
+              experimental_backgroundImage:
+                !focused && selected ? `linear-gradient(to bottom, ${alpha(P.accent, 0.25)} 0%, ${alpha(P.accent2, 0.2)} 100%)` : undefined,
+            }}
+          >
+            {avatar ? <Avatar size={26} /> : icon ? <Icon name={icon} size={20} color={tint} /> : null}
+            <Text numberOfLines={1} style={[NovaType.Button, { color: tint, marginLeft: dp(8), fontWeight: focused || selected ? '600' : '400' }]}>{text}</Text>
+          </View>
+        );
+      }}
     </FocusSurface>
   );
 }
 
-function NavIcon({ icon, selected, preferred, onPress, onFocused }: {
-  icon: IconName; selected: boolean; preferred: boolean; onPress: () => void; onFocused?: () => void;
-}) {
-  const P = usePalette();
-  return (
-    <FocusSurface onPress={onPress} radius={20} focusedScale={1.06} borderWidth={0} glow={false}
-      hasTVPreferredFocus={preferred} onFocused={onFocused}>
-      {focused => (
-        <View
-          style={{
-            width: dp(40),
-            height: dp(40),
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: focused ? P.focus : selected ? alpha(P.accent, 0.25) : undefined,
-          }}
-        >
-          <Icon name={icon} size={22} color={focused ? P.onFocus : P.text} />
-        </View>
-      )}
-    </FocusSurface>
-  );
-}
-
-export function Clock() {
+export function Clock({ big = false }: { big?: boolean }) {
   const P = usePalette();
   const [now, setNow] = useState(new Date());
   useEffect(() => {
@@ -179,7 +160,7 @@ export function Clock() {
     return () => clearInterval(t);
   }, []);
   return (
-    <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(13), fontWeight: '500', letterSpacing: sp(0.5), color: P.textDim }]}>
+    <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(big ? 17 : 13), fontWeight: '500', letterSpacing: sp(0.5), color: P.textDim }]}>
       {clockText(now)}
     </Text>
   );

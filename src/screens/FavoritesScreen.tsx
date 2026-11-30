@@ -6,7 +6,7 @@ import { nav } from '../nav/navigator';
 import { PageHeader, SortChip } from '../components/PageHeader';
 import { PosterGrid } from '../components/PosterGrid';
 import { TopNav } from '../components/TopNav';
-import { CenterMessage, NovaLoader } from '../components/Widgets';
+import { CenterMessage, SkeletonGrid } from '../components/Widgets';
 import { SIDE } from '../theme/uiScale';
 
 const FILTERS: Array<[string, string]> = [
@@ -50,7 +50,7 @@ export function FavoritesScreen({ active }: { active: boolean }) {
         ))}
       </PageHeader>
       {items === null ? (
-        <NovaLoader />
+        <SkeletonGrid padStart={SIDE} />
       ) : error ? (
         <CenterMessage title="Couldn't load favorites" subtitle={error} />
       ) : items.length === 0 ? (
