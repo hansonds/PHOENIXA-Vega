@@ -122,7 +122,13 @@ function freshSession() {
   nav.clearSession();
 }
 
+/** Leaves a watch party while still signed in as the person who joined it (before any switch) */
+function leaveWatchParty() {
+  if (SyncPlay.inGroup) SyncPlay.leave();
+}
+
 function signOut() {
+  leaveWatchParty();
   const tok = prefs.token;
   const key = prefs.activeKey;
   const me = prefs.profiles.find(p => profileKey(p) === key);
@@ -135,6 +141,7 @@ function signOut() {
 
 function chooseProfile(p: Profile) {
   const same = profileKey(p) === prefs.activeKey && api.isLoggedIn;
+  if (!same) leaveWatchParty();
   prefs.switchTo(p);
   if (!same) freshSession();
   if (same && nav.stack.length > 1) nav.back();
@@ -168,6 +175,7 @@ function renderScreen(s: Screen, active: boolean) {
           active={active}
           onChoose={chooseProfile}
           onAdd={() => {
+            leaveWatchParty();
             prefs.prepareNewSignIn();
             nav.reset({ kind: 'Login' });
           }}

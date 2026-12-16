@@ -1,11 +1,9 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import {
   Filters, ReleaseFilter, TorviaAdd, TorviaAdds, TorviaDetails, TorviaRelease, TorviaTitle, defaultFilter, isTv, relIsHdr,
   relIsTenBit, torvia, addFailed,
 } from '../data/torvia';
-import { useBack } from '../nav/back';
 import { nav, useNav } from '../nav/navigator';
 import { FocusSurface } from '../components/FocusSurface';
 import { ConfirmDialog, DialogFrame } from '../components/Dialogs';
@@ -15,7 +13,7 @@ import { PageHeader, SortChip } from '../components/PageHeader';
 import { TopNav } from '../components/TopNav';
 import { CenterMessage, GlassChip, NovaButton, NovaLoader, SectionTitle } from '../components/Widgets';
 import { SCREEN_W, dp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 /** Keeps the last search while you open a title and come back */

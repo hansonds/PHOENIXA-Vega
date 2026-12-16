@@ -87,13 +87,18 @@ export function FocusSurface({
       style={style}
     >
       <Animated.View style={{ flexGrow: 1, borderRadius: r, transform: [{ scale }] }}>
-        <View
-          style={{ flexGrow: 1, borderRadius: r, overflow: 'hidden' }}
-          onLayout={decorate ? e => setWidth(e.nativeEvent.layout.width) : undefined}
-        >
+        <View style={{ flexGrow: 1, borderRadius: r, overflow: 'hidden' }}>
           {children(focused)}
           {decorate && showGlass ? (
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glass }]}>
+            <Animated.View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { opacity: glass }]}
+              // Measured here (only the highlighted card has this layer), for the glare's travel
+              onLayout={e => {
+                const w = e.nativeEvent.layout.width;
+                if (w !== width) setWidth(w);
+              }}
+            >
               {/* Frosted sheen: brighter at the top, fading down */}
               <View
                 style={[StyleSheet.absoluteFill, {

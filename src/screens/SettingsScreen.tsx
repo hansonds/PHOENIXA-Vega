@@ -57,7 +57,7 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
     return () => {
       live = false;
     };
-  }, [active, prefs.userId]);
+  }, [active]);
 
   return (
     <View style={{ flex: 1 }}>

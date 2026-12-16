@@ -1,8 +1,8 @@
 import React, { createRef, RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, FlatList, findNodeHandle, Image, ScrollView, Text, View } from 'react-native';
+import { Animated, AppState, Easing, FlatList, findNodeHandle, ScrollView, Text, View } from 'react-native';
 import { HWEvent, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api } from '../data/jellyfin';
-import { Item, Library, isEpisode, isSeries } from '../data/models';
+import { Item, Library, isSeries } from '../data/models';
 import { prefs } from '../data/prefs';
 import { nav } from '../nav/navigator';
 import { useBack } from '../nav/back';
@@ -109,7 +109,7 @@ export const homeState = {
 const HERO_INTERVAL_MS = 10000;
 
 export function HomeScreen({ active }: { active: boolean }) {
-  const P = usePalette();
+  usePalette(); // redraws Home when the theme changes
   useCardSize();
   const [, force] = useState(0);
   const rerender = useCallback(() => force(x => x + 1), []);
@@ -179,6 +179,9 @@ export function HomeScreen({ active }: { active: boolean }) {
       again.current = null;
     }
   }, [active, refreshIfStale]);
+  useEffect(() => () => {
+    if (again.current) clearTimeout(again.current);
+  }, []);
   useEffect(() => {
     const sub = AppState.addEventListener('change', s => {
       if (s === 'active' && active) refreshIfStale();

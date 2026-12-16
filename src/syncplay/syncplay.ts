@@ -247,9 +247,13 @@ function onSocketMessage(text: string) {
 }
 
 /** Works out how far our clock is from the server's (a few quick round trips; the fastest wins) */
+let clockGen = 0;
 function startClockSync() {
   if (timeLoop) clearTimeout(timeLoop);
+  // A reconnect starts a new loop: the old one (maybe halfway through its round trips) stops itself
+  const gen = ++clockGen;
   const round = async () => {
+    if (gen !== clockGen) return;
     let best: { rtt: number; off: number } | null = null;
     for (let i = 0; i < 4; i++) {
       const t0 = Date.now();
@@ -271,12 +275,13 @@ function startClockSync() {
       }
       await delay(150);
     }
+    if (gen !== clockGen) return;
     if (best) {
       offsetMs = best.off;
       rttMs = Math.max(1, best.rtt);
       if (group) raw('POST', '/SyncPlay/Ping', { Ping: rttMs });
     }
-    if (ws) timeLoop = setTimeout(round, best ? 60000 : 10000);
+    if (ws && gen === clockGen) timeLoop = setTimeout(round, best ? 60000 : 10000);
   };
   round();
 }

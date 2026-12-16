@@ -15,7 +15,11 @@ export function ServerMessageBanner() {
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (!msg) return;
+    // Messages cleared (another person signed in): take the banner away (its hide timer was cancelled)
+    if (!msg) {
+      setShown(null);
+      return;
+    }
     setShown(msg);
     y.setValue(-dp(40));
     opacity.setValue(0);

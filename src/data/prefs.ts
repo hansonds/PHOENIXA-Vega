@@ -191,13 +191,14 @@ class PrefsImpl {
 
   /** Makes a saved profile the active one */
   switchTo(p: Profile) {
+    // Another person: whether they're a server admin is asked again (the same person keeps theirs)
+    if (values.server !== p.server || values.userId !== p.userId) values.lastAdmin = false;
     values.server = p.server;
     values.userId = p.userId;
     values.userName = p.userName;
     values.token = p.token;
     values.deviceId = p.deviceId;
     values.userImageTag = p.imageTag;
-    values.lastAdmin = false;
     save();
   }
 
@@ -221,6 +222,7 @@ class PrefsImpl {
     values.token = null;
     values.userName = null;
     values.userImageTag = null;
+    values.lastAdmin = false;
     save();
   }
 }

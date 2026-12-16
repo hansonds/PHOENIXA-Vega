@@ -1,6 +1,6 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
+import { FocusManager, TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { useBack } from '../nav/back';
 import { dp } from '../theme/scale';
 import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
@@ -11,6 +11,26 @@ import { NovaButton } from './Widgets';
 export function DialogFrame({ onDismiss, children }: { onDismiss: () => void; children: ReactNode }) {
   const P = usePalette();
   useBack(true, onDismiss);
+  // When it closes, the highlight goes back to what had it when the dialog opened
+  // (otherwise the remote could be left with nothing highlighted)
+  // (read while drawing for the first time: before the dialog's own button takes the highlight)
+  const [before] = useState<number | null>(() => {
+    try {
+      return (FocusManager.getFocused() as any) ?? null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => () => {
+    if (before == null) return;
+    setTimeout(() => {
+      try {
+        FocusManager.focus(before);
+      } catch {
+        // that control is gone
+      }
+    }, 100);
+  }, [before]);
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(P.bgDeep, 0.78), alignItems: 'center', justifyContent: 'center' }]}>
       <TVFocusGuideView

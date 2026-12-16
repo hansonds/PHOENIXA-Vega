@@ -113,17 +113,30 @@ export function PlayerScreen({ itemId, startTicks, sync = false, active }: { ite
   const [cur, setCur] = useState<Current>(() => ({
     itemId, startTicks, sel: sync ? null : pendingSelection, failedAudio: [], retries: 0, paused: sync, n: 0,
   }));
+  // Each player session moves on only once (next, restart, new group video or leaving): the player's
+  // error event and a failed play() can both report the same failure, and an ending video can meet a
+  // group stop, which would otherwise restart twice or press Back twice (closing the page behind too)
+  const handled = useRef(-1);
+  const once = (n: number) => {
+    if (handled.current === n) return false;
+    handled.current = n;
+    return true;
+  };
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <PlayerSession
         key={cur.n}
         cur={cur}
         active={active}
-        onNext={next => setCur(c => ({ itemId: next.id, startTicks: 0, sel: null, failedAudio: [], retries: 0, paused: false, n: c.n + 1 }))}
+        onNext={next => once(cur.n) && setCur(c => ({ itemId: next.id, startTicks: 0, sel: null, failedAudio: [], retries: 0, paused: false, n: c.n + 1 }))}
         onRestart={(ticks, sel, failedAudio, retries) =>
-          setCur(c => ({ itemId: c.itemId, startTicks: ticks, sel, failedAudio, retries, paused: false, n: c.n + 1 }))}
-        onSyncLoad={(id, ticks) => setCur(c => ({ itemId: id, startTicks: ticks, sel: null, failedAudio: [], retries: 0, paused: true, n: c.n + 1 }))}
-        onExit={() => nav.back()}
+          once(cur.n) && setCur(c => ({ itemId: c.itemId, startTicks: ticks, sel, failedAudio, retries, paused: false, n: c.n + 1 }))}
+        onSyncLoad={(id, ticks) => once(cur.n) && setCur(c => ({ itemId: id, startTicks: ticks, sel: null, failedAudio: [], retries: 0, paused: true, n: c.n + 1 }))}
+        onExit={() => {
+          if (!once(cur.n)) return;
+          // Only when the player is still the page on screen (Back may already have closed it)
+          if (nav.current.kind === 'Player') nav.back();
+        }}
       />
     </View>
   );

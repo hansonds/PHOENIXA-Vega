@@ -9,7 +9,7 @@ import { NetImage } from '../components/NetImage';
 import { PageHeader } from '../components/PageHeader';
 import { TopNav } from '../components/TopNav';
 import { ShimmerBox } from '../components/Widgets';
-import { SCREEN_W, dp, sp } from '../theme/scale';
+import { SCREEN_W, dp } from '../theme/scale';
 import { NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
