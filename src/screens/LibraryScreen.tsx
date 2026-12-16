@@ -18,7 +18,7 @@ const SORTS = [
 ];
 
 /** Library grid: Recently Added / A–Z / Top Rated / Release Year / Random; remembers where you were. */
-export function LibraryScreen({ lib }: { lib: Library }) {
+export function LibraryScreen({ lib, active = true }: { lib: Library; active?: boolean }) {
   const [sortIdx, setSortIdx] = useState(() => nav.libraryPos.get(lib.id)?.[0] ?? 0);
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(-1);
@@ -28,6 +28,23 @@ export function LibraryScreen({ lib }: { lib: Library }) {
   const totalRef = useRef(-1);
   /** How many the server has sent so far (the next page starts here, even if some were repeats) */
   const offsetRef = useRef(0);
+
+  // Coming back to this page (from a title or the player): fresh watched ticks and progress, same place
+  const wasActive = useRef(active);
+  useEffect(() => {
+    const back = active && !wasActive.current;
+    wasActive.current = active;
+    if (!back || itemsRef.current.length === 0) return;
+    const g = gen.current;
+    api.itemsByIds(itemsRef.current.map(x => x.id).slice(0, 400))
+      .then(list => {
+        if (g !== gen.current) return;
+        const fresh = new Map(list.map(x => [x.id, x] as const));
+        itemsRef.current = itemsRef.current.map(x => fresh.get(x.id) ?? x);
+        setItems(itemsRef.current);
+      })
+      .catch(() => {});
+  }, [active]);
   const gen = useRef(0);
 
   const loadMore = useCallback(async (reset: boolean) => {

@@ -2,7 +2,7 @@ schema-version = 1
 
 [package]
 title = "PHOENIXA"
-version = "1.2.2"
+version = "1.3.0"
 id = "org.phoenicx.nova"
 icon = "@image/icon.png"
 
@@ -63,6 +63,30 @@ id = "com.amazon.audio.control"
 [[wants.service]]
 id = "com.amazon.gipc.uuid.*"
 
+# Voice search: "Alexa, search for … / play …" while PHOENIXA is open comes to PHOENIXA's Search
+[[wants.module]]
+id = "/com.amazon.kepler.media@IContentLauncher1"
+
 [offers]
 [[offers.service]]
 id = "com.amazon.gipc.uuid.*"
+
+[[offers.interaction]]
+id = "org.phoenicx.nova.main"
+
+# Lets Fire TV (Alexa) open PHOENIXA
+[[message]]
+uri = "pkg://org.phoenicx.nova.main"
+sender-privileges = ["*"]
+receiver-privileges = ["self"]
+
+# The main component answers Content Launcher requests (voice search)
+[[extras]]
+key = "interface.provider"
+component-id = "org.phoenicx.nova.main"
+
+[extras.value.application]
+[[extras.value.application.interface]]
+interface_name = "com.amazon.kepler.media.IContentLauncherServer"
+attribute_options = ["partner-id"]
+static-values = { partner-id = "PHOENIXA" }

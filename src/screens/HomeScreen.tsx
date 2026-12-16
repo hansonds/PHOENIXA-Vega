@@ -96,6 +96,31 @@ export const homeState = {
         };
         upsert('resume', 'Continue Watching', r, 0);
         upsert('next', 'Next Up', n, updated[0]?.key === 'resume' ? 1 : 0);
+        // The other rows: fresh watched ticks and progress, and the current favourites
+        try {
+          const others = updated.filter(x => x.key !== 'resume' && x.key !== 'next' && x.key !== 'fav');
+          const ids = others.flatMap(row => row.items.map(it => it.id)).slice(0, 300);
+          if (ids.length) {
+            const fresh = new Map((await api.itemsByIds(ids)).map(it => [it.id, it] as const));
+            for (let i = 0; i < updated.length; i++) {
+              const row = updated[i];
+              if (row.key === 'resume' || row.key === 'next' || row.key === 'fav') continue;
+              updated[i] = { ...row, items: row.items.map(it => fresh.get(it.id) ?? it) };
+            }
+          }
+        } catch {
+          // keep the rows as they were
+        }
+        try {
+          const favs = await api.favorites();
+          const i = updated.findIndex(x => x.key === 'fav');
+          if (favs.length === 0) {
+            if (i >= 0) updated.splice(i, 1);
+          } else if (i >= 0) updated[i] = { ...updated[i], items: favs };
+          else updated.push({ key: 'fav', title: 'My Favorites', items: favs, landscape: false, playOnClick: false });
+        } catch {
+          // keep the favourites row as it was
+        }
         this.rows = updated;
       }
       this.loaded = true;

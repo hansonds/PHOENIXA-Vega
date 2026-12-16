@@ -637,6 +637,19 @@ function PlayerSession({
   }, [item, report]);
 
   // ---------- controls ----------
+  // Another page opened over the player (voice search): the video pauses behind it, like Android
+  useEffect(() => {
+    if (active || !wantPlay.current) return;
+    const v = video.current;
+    if (!v) return;
+    if (SyncPlay.inGroup) SyncPlay.requestPause();
+    else {
+      wantPlay.current = false;
+      v.pause();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
   const togglePlay = () => {
     const v = video.current;
     if (!v) return;

@@ -261,6 +261,16 @@ export const api = {
     );
   },
 
+  /** Fresh copies of these titles (watched tick, progress, favourite), for updating lists in place */
+  async itemsByIds(ids: string[]): Promise<Item[]> {
+    const all = Array.from(new Set(ids));
+    const out: Item[] = [];
+    for (let i = 0; i < all.length; i += 60) {
+      const part = all.slice(i, i + 60);
+      out.push(...(await api.getItems(`/Users/${api.userId}/Items?Ids=${part.join(',')}&Fields=${FIELDS}${IMG}`)));
+    }
+    return out;
+  },
   resume: () => api.getItems(`/Users/${api.userId}/Items/Resume?Limit=20&MediaTypes=Video&Fields=${FIELDS}${IMG}`),
 
   nextUp: () => api.getItems(`/Shows/NextUp?UserId=${api.userId}&Limit=20&Fields=${FIELDS}${IMG}&EnableResumable=false`),

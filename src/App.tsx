@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import { FocusManager, useHideSplashScreenCallback } from '@amazon-devices/react-native-kepler';
+import { FocusManager, HWEvent, useHideSplashScreenCallback, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api } from './data/jellyfin';
 import { Profile, loadPrefs, prefs, profileKey } from './data/prefs';
 import { ServerMessages } from './data/serverMessages';
 import { ServerMessageBanner } from './components/ServerMessageBanner';
 import { SyncPlay } from './syncplay/syncplay';
+import { VoiceSearch, startContentLauncher, useVoiceSearch } from './search/voiceSearch';
 import { SyncPlayNotice, SyncPlaySheet } from './syncplay/SyncPlayUi';
 import { LibrariesScreen } from './screens/LibrariesScreen';
 import { ProfilesScreen } from './screens/ProfilesScreen';
@@ -31,6 +32,8 @@ export function App() {
   const hideSplash = useHideSplashScreenCallback();
 
   useEffect(() => {
+    // "Alexa, search … / play …" said while PHOENIXA is open comes to PHOENIXA's Search
+    startContentLauncher();
     (async () => {
       await loadPrefs();
       installCrashLog();
@@ -53,6 +56,7 @@ export function App() {
   return (
     <ThemedBackground>
       <Screens />
+      <VoiceRouter />
       {/* Watch together: its menu and its short messages */}
       <SyncPlaySheet />
       <SyncPlayNotice />
@@ -193,9 +197,9 @@ function renderScreen(s: Screen, active: boolean) {
     case 'Dashboard':
       return <DashboardScreen active={active} />;
     case 'Lib':
-      return <LibraryScreen lib={s.library} />;
+      return <LibraryScreen lib={s.library} active={active} />;
     case 'Search':
-      return <SearchScreen />;
+      return <SearchScreen active={active} />;
     case 'Favorites':
       return <FavoritesScreen active={active} />;
     case 'Torvia':
@@ -215,6 +219,32 @@ function renderScreen(s: Screen, active: boolean) {
  * Every screen in the stack stays mounted, so Home keeps its rows and scroll position when you
  * come back (like Android's HomeState). Only the top screen is shown; it fades in like Android.
  */
+/**
+ * Voice search anywhere in PHOENIXA: the remote's search / voice key, or Alexa ("search for …"),
+ * opens PHOENIXA's own Search. Signed out (or on Who's watching?) it's dropped, like Android.
+ */
+function VoiceRouter() {
+  useNav();
+  const ask = useVoiceSearch();
+  const top = nav.current;
+  useEffect(() => {
+    if (!ask) return;
+    if (!api.isLoggedIn || top.kind === 'Login' || top.kind === 'Profiles') {
+      VoiceSearch.take();
+      return;
+    }
+    // The Search page takes the words itself (also when it's already open)
+    if (top.kind !== 'Search') nav.push({ kind: 'Search' });
+  }, [ask, top]);
+
+  // The remote's search / voice key, anywhere (also while a video plays: it pauses behind Search)
+  useTVEventHandler((e: HWEvent) => {
+    if (e.eventKeyAction !== 0 && e.eventKeyAction !== undefined) return;
+    if (VoiceSearch.isSearchKey(e.eventType) && api.isLoggedIn) VoiceSearch.open(null, true);
+  });
+  return null;
+}
+
 function Screens() {
   useNav();
   const stack = nav.stack;

@@ -47,6 +47,7 @@ const ICONS = {
   collections_bookmark: require('../../assets/icons/collections_bookmark.png'),
   person_add: require('../../assets/icons/person_add.png'),
   sync: require('../../assets/icons/sync.png'),
+  mic: require('../../assets/icons/mic.png'),
   refresh: require('../../assets/icons/refresh.png'),
   restart_alt: require('../../assets/icons/restart_alt.png'),
   power_settings_new: require('../../assets/icons/power_settings_new.png'),
