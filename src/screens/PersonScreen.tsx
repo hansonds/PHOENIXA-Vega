@@ -40,17 +40,21 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
   const bioWasOpen = useRef(false);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const pP = api.personWithBio(personId, name);
-        const w = await api.filmography(personId);
-        setWorks(w);
-        setPerson(await pP);
-      } catch (e: any) {
+    let live = true;
+    // The titles and the biography load separately: one failing doesn't hide the other
+    api.personWithBio(personId, name)
+      .then(p => live && setPerson(p))
+      .catch(() => {});
+    api.filmography(personId)
+      .then(w => live && setWorks(w))
+      .catch((e: any) => {
+        if (!live) return;
         setError(e?.message ?? "Couldn't load");
         setWorks([]);
-      }
-    })();
+      });
+    return () => {
+      live = false;
+    };
   }, [personId, name]);
 
   useEffect(() => {

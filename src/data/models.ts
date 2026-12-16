@@ -88,7 +88,7 @@ export function parseSource(o: J): MediaSourceInfo {
     container: o.Container ?? '',
     size: o.Size ?? 0,
     bitrate: o.Bitrate ?? 0,
-    streams: Array.isArray(o.MediaStreams) ? o.MediaStreams.map(parseStream) : [],
+    streams: Array.isArray(o.MediaStreams) ? o.MediaStreams.filter(Boolean).map(parseStream) : [],
     defaultAudioIndex: num(o, 'DefaultAudioStreamIndex'),
     defaultSubtitleIndex: num(o, 'DefaultSubtitleStreamIndex'),
   };
@@ -253,8 +253,8 @@ export function parseItem(o: J): Item {
       }))
     : [];
 
-  const streams: MediaStreamInfo[] = Array.isArray(o.MediaStreams) ? o.MediaStreams.map(parseStream) : [];
-  const sources: MediaSourceInfo[] = Array.isArray(o.MediaSources) ? o.MediaSources.map(parseSource) : [];
+  const streams: MediaStreamInfo[] = Array.isArray(o.MediaStreams) ? o.MediaStreams.filter(Boolean).map(parseStream) : [];
+  const sources: MediaSourceInfo[] = Array.isArray(o.MediaSources) ? o.MediaSources.filter(Boolean).map(parseSource) : [];
 
   return {
     id: o.Id ?? '',

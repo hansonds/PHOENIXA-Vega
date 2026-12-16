@@ -7,7 +7,21 @@ import { SyncPlay, sameId } from '../syncplay/syncplay';
 export let pendingSelection: PlaySelection | null = null;
 
 /** Plays a movie/episode directly; for a series or season it finds the next episode to watch. */
+/** A Play press is being worked out (finding the episode): a second press meanwhile does nothing */
+let starting = false;
+
 export async function play(item: Item, fromStart = false, sel: PlaySelection | null = null, onError?: (msg: string) => void) {
+  // Never two players: ignore Play while one is starting or already on screen
+  if (starting || nav.current.kind === 'Player') return;
+  starting = true;
+  try {
+    await startPlay(item, fromStart, sel, onError);
+  } finally {
+    starting = false;
+  }
+}
+
+async function startPlay(item: Item, fromStart: boolean, sel: PlaySelection | null, onError?: (msg: string) => void) {
   // In a watch party, Play starts it for everyone in the group
   if (SyncPlay.inGroup) {
     // The title the group is already watching: just go back to it, in sync
