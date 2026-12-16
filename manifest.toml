@@ -74,12 +74,6 @@ id = "com.amazon.gipc.uuid.*"
 [[offers.interaction]]
 id = "org.phoenicx.nova.main"
 
-# Lets Fire TV (Alexa) open PHOENIXA
-[[message]]
-uri = "pkg://org.phoenicx.nova.main"
-sender-privileges = ["*"]
-receiver-privileges = ["self"]
-
 # The main component answers Content Launcher requests (voice search)
 [[extras]]
 key = "interface.provider"
