@@ -19,6 +19,8 @@ export type Screen =
   | { kind: 'Torvia' }
   | { kind: 'TorviaTitle'; type: string; tmdbId: number; name: string }
   | { kind: 'About' }
+  /** Settings → Dashboard (server admins only) */
+  | { kind: 'Dashboard' }
   /** sync: opened by a watch party (SyncPlay); it loads and waits for the group */
   | { kind: 'Player'; itemId: string; startTicks: number; sync?: boolean };
 

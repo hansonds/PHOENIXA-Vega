@@ -187,6 +187,8 @@ function PlayerSession({
   const seekRef = useRef<any>(null);
   const seekFocused = useRef(false);
 
+  /** Clearing the "watched" tick when a finished title is played again (start is reported after it) */
+  const unplayed = useRef<Promise<void>>(Promise.resolve());
   const audioRef = useRef<number | null>(null);
   const subRef = useRef<number>(-1);
   audioRef.current = audioIndex;
@@ -199,7 +201,7 @@ function PlayerSession({
     if (!s || cur.itemId === PLAYER_TEST_ID) return;
     const ticks = (v ? v.currentTime : 0) * 10000000;
     const b = playback.body(cur.itemId, s, ticks, paused, audioRef.current, subRef.current);
-    if (kind === 'start') playback.start(b);
+    if (kind === 'start') unplayed.current.then(() => playback.start(b));
     else if (kind === 'progress') playback.progress(b);
     else playback.stopped(b);
   }, [cur.itemId]);
@@ -224,8 +226,15 @@ function PlayerSession({
         // TorBox's CDN), so the player gets the real file address straight away. Runs alongside the rest.
         const realP = test ? Promise.resolve(s.url) : resolveUrl(s.url);
 
-        const it = await itemP;
+        let it = await itemP;
         if (disposed.current) return;
+        // Watching a finished title again: take the "watched" tick off first, so the new
+        // progress is saved and it shows under Continue watching (newer Jellyfin servers
+        // no longer do this by themselves when playback starts)
+        if (!test && it.played) {
+          unplayed.current = api.setPlayed(it.id, false).catch(() => {});
+          it = { ...it, played: false };
+        }
         setItem(it);
 
         // Audio: your choice / remembered language, but never a track this TV can't play

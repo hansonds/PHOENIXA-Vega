@@ -163,6 +163,21 @@ export interface TorviaResult {
   ok: boolean;
   message: string;
   remainingToday?: number | null;
+  downloading?: boolean;
+  /** It was already in TorBox / already added (Torvia's alreadyInTorBox): nothing new was added */
+  alreadyAdded?: boolean;
+  recordId?: string | null;
+}
+
+/** An add got no answer (timeout or the connection dropped). It's never sent again by itself. */
+export function addFailed(e: any): TorviaResult {
+  const network = e?.code === 0 || e?.name === 'AbortError' || e instanceof TypeError;
+  return {
+    ok: false,
+    message: network
+      ? 'No answer from the server. It may still have been added: check My adds before pressing Add again.'
+      : e?.message ?? "Couldn't add it.",
+  };
 }
 
 const s = (o: any, k: string): string => (o?.[k] === null || o?.[k] === undefined ? '' : String(o[k]));
@@ -270,14 +285,24 @@ export const torvia = {
   async add(hash: string, tag: string | null): Promise<TorviaResult> {
     const body: Record<string, unknown> = { hash };
     if (tag && tag.trim()) body.tag = tag;
-    const [code, text] = await api.raw('POST', '/TorviaSearch/Add', body);
+    // Sent once only, with a long wait: no automatic retry (a retry would add it twice)
+    const [code, text] = await api.raw('POST', '/TorviaSearch/Add', body, 120000);
     let o: any = null;
     try {
       o = JSON.parse(text);
     } catch {
       o = null;
     }
-    if (code >= 200 && code <= 299) return { ok: true, message: sn(o, 'message') ?? 'Added.', remainingToday: n(o, 'remainingToday') };
+    if (code >= 200 && code <= 299) {
+      return {
+        ok: o?.ok === undefined || o?.ok === null ? true : !!o.ok,
+        message: sn(o, 'message') ?? 'Added.',
+        remainingToday: n(o, 'remainingToday'),
+        downloading: !!o?.downloading,
+        alreadyAdded: !!o?.alreadyInTorBox,
+        recordId: sn(o, 'recordId'),
+      };
+    }
     if (code === 400 && o) return { ok: false, message: sn(o, 'message') ?? sn(o, 'error') ?? "Couldn't add it." };
     fail(code, text);
   },
@@ -311,7 +336,7 @@ export const torvia = {
           size: s(x, 'size'), tag: s(x, 'tag'), canRemove: !!x.canRemove, jellyfinItemId: sn(x, 'jellyfinItemId'),
           downloadPercent: p === null || isNaN(p) ? null : Math.max(0, Math.min(100, Math.trunc(p))),
         };
-      }),
+      }).filter((a, i, all) => !!a.id && all.findIndex(b => b.id === a.id) === i),
       users: arr(o.users).map(u => ({ id: s(u, 'id'), name: s(u, 'name'), count: n(u, 'count') ?? 0 })),
     };
   },

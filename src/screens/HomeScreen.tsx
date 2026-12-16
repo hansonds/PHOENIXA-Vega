@@ -160,13 +160,24 @@ export function HomeScreen({ active }: { active: boolean }) {
   }, []);
 
   // Coming back to Home (from a details page or the player) or to the app: refresh Continue Watching / Next Up
+  const again = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshIfStale = useCallback(() => {
     if (st.loaded && Date.now() - st.lastRefresh > 4000) {
       st.load(false).then(rerender);
+      // Again a moment later, once the server has the position the player sent while closing
+      if (again.current) clearTimeout(again.current);
+      again.current = setTimeout(() => {
+        again.current = null;
+        st.load(false).then(rerender);
+      }, 2500);
     }
   }, [st, rerender]);
   useEffect(() => {
     if (active) refreshIfStale();
+    else if (again.current) {
+      clearTimeout(again.current);
+      again.current = null;
+    }
   }, [active, refreshIfStale]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', s => {
@@ -430,15 +441,33 @@ function HeroInfo({ item }: { item: Item }) {
   }, [item.id, opacity]);
   return (
     <Animated.View style={{ maxWidth: dp(620), opacity }}>
-      <Text style={[NovaType.Caption, { color: P.accent }]}>{isSeries(item) ? '✦  FEATURED SERIES' : '✦  FEATURED FILM'}</Text>
+      {/* The text sits on a dark glass panel, so it stays readable on bright pictures */}
+      <View style={{ flexDirection: 'row' }}>
+        <Text
+          style={[NovaType.Caption, {
+            color: P.accent, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: dp(10), overflow: 'hidden',
+            paddingHorizontal: dp(10), paddingVertical: dp(4),
+          }]}
+        >
+          {isSeries(item) ? '✦  FEATURED SERIES' : '✦  FEATURED FILM'}
+        </Text>
+      </View>
       <View style={{ height: dp(10) }} />
-      <TitleOrLogo item={item} maxLogoH={96} maxLogoW={420} big />
-      <View style={{ height: dp(14) }} />
-      <MetaRow item={item} />
+      <TitleOrLogo item={item} maxLogoH={88} maxLogoW={340} big />
       <View style={{ height: dp(10) }} />
-      <Text style={[NovaType.Label, { color: P.text }]}>{item.genres.slice(0, 3).join(' • ')}</Text>
-      <View style={{ height: dp(8) }} />
-      <Text numberOfLines={2} style={[NovaType.Body, { color: P.textDim }]}>{item.overview}</Text>
+      <View
+        style={{
+          borderRadius: dp(16), overflow: 'hidden', borderWidth: dp(1), borderColor: 'rgba(255,255,255,0.10)',
+          paddingHorizontal: dp(12), paddingVertical: dp(10),
+          experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.62) 100%)',
+        }}
+      >
+        <MetaRow item={item} />
+        <View style={{ height: dp(6) }} />
+        <Text style={[NovaType.Label, { color: P.text }]}>{item.genres.slice(0, 3).join(' • ')}</Text>
+        <View style={{ height: dp(4) }} />
+        <Text numberOfLines={2} style={[NovaType.Body, { color: 'rgba(255,255,255,0.88)' }]}>{item.overview}</Text>
+      </View>
     </Animated.View>
   );
 }

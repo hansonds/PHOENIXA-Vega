@@ -3,11 +3,12 @@ import { FlatList, Image, ScrollView, StyleSheet, Text, View } from 'react-nativ
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import {
   Filters, ReleaseFilter, TorviaAdd, TorviaAdds, TorviaDetails, TorviaRelease, TorviaTitle, defaultFilter, isTv, relIsHdr,
-  relIsTenBit, torvia,
+  relIsTenBit, torvia, addFailed,
 } from '../data/torvia';
 import { useBack } from '../nav/back';
 import { nav, useNav } from '../nav/navigator';
 import { FocusSurface } from '../components/FocusSurface';
+import { ConfirmDialog, DialogFrame } from '../components/Dialogs';
 import { NetImage } from '../components/NetImage';
 import { NovaTextField, NovaTextFieldHandle } from '../components/NovaTextField';
 import { PageHeader, SortChip } from '../components/PageHeader';
@@ -319,6 +320,7 @@ export function TorviaTitleScreen({ type, tmdbId, name, active }: { type: string
   const [note, setNote] = useState<string | null>(null);
   const [picked, setPicked] = useState<TorviaRelease | null>(null);
   const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   const [result, setResult] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
 
@@ -446,17 +448,21 @@ export function TorviaTitleScreen({ type, tmdbId, name, active }: { type: string
           allowance={allowanceText()}
           busy={adding}
           onAdd={async tag => {
+            // Sent once: a second press while it's being added does nothing
+            if (addingRef.current) return;
+            addingRef.current = true;
             setAdding(true);
             let res;
             try {
               res = await torvia.add(picked.hash, tag);
             } catch (e: any) {
-              res = { ok: false, message: e?.message ?? "Couldn't add it." };
+              res = addFailed(e);
             }
+            addingRef.current = false;
             setAdding(false);
             setPicked(null);
             setResult(res.message);
-            if (res.ok) {
+            if (res.ok && !res.alreadyAdded) {
               nav.refreshTorvia();
               if (!inLibraryId) setWaiting(true);
             }
@@ -696,42 +702,4 @@ function AddDialog({ release, tags, defaultTag, allowance, busy, onAdd, onDismis
   );
 }
 
-function ConfirmDialog({ title, body, confirmText, onConfirm, onDismiss }: {
-  title: string; body: string; confirmText: string; onConfirm: () => void; onDismiss: () => void;
-}) {
-  const P = usePalette();
-  return (
-    <DialogFrame onDismiss={onDismiss}>
-      <Text style={[NovaType.Title, { color: P.text }]}>{title}</Text>
-      <View style={{ height: dp(10) }} />
-      <Text style={[NovaType.Body, { color: P.textDim }]}>{body}</Text>
-      <View style={{ height: dp(20) }} />
-      <View style={{ flexDirection: 'row', columnGap: dp(12) }}>
-        <NovaButton text="Cancel" hasTVPreferredFocus onPress={onDismiss} />
-        <NovaButton text={confirmText} icon="delete" primary onPress={onConfirm} />
-      </View>
-    </DialogFrame>
-  );
-}
-
-/** A centred panel over a dimmed screen; Back closes it and the highlight stays inside */
-function DialogFrame({ onDismiss, children }: { onDismiss: () => void; children: ReactNode }) {
-  const P = usePalette();
-  useBack(true, onDismiss);
-  return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(P.bgDeep, 0.78), alignItems: 'center', justifyContent: 'center' }]}>
-      <TVFocusGuideView
-        trapFocusUp
-        trapFocusDown
-        trapFocusLeft
-        trapFocusRight
-        style={{
-          width: dp(620), padding: dp(24), borderRadius: dp(24), backgroundColor: P.surface, borderWidth: dp(1), borderColor: Fixed.stroke,
-        }}
-      >
-        {children}
-      </TVFocusGuideView>
-    </View>
-  );
-}
 

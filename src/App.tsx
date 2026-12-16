@@ -14,7 +14,8 @@ import { Screen, StackEntry, nav, useNav } from './nav/navigator';
 import { HomeScreen, homeState } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { PlayerScreen } from './player/PlayerScreen';
-import { AboutScreen, SettingsScreen } from './screens/SettingsScreen';
+import { APP_VERSION, AboutScreen, SettingsScreen } from './screens/SettingsScreen';
+import { DashboardScreen } from './screens/DashboardScreen';
 import { DetailScreen } from './screens/DetailScreen';
 import { FavoritesScreen } from './screens/FavoritesScreen';
 import { LibraryScreen } from './screens/LibraryScreen';
@@ -91,6 +92,7 @@ function installCrashLog() {
     try {
       const d = new Date();
       const when = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      prefs.lastCrashVersion = APP_VERSION;
       prefs.lastCrash = `${when}${isFatal ? ' · fatal' : ''}\n${String(e?.message ?? e)}\n${String(e?.stack ?? '').slice(0, 4000)}`;
     } catch {
       // ignore
@@ -180,6 +182,8 @@ function renderScreen(s: Screen, active: boolean) {
       return <SettingsScreen onSignOut={signOut} active={active} />;
     case 'About':
       return <AboutScreen />;
+    case 'Dashboard':
+      return <DashboardScreen active={active} />;
     case 'Lib':
       return <LibraryScreen lib={s.library} />;
     case 'Search':

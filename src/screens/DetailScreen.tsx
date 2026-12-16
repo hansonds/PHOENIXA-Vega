@@ -83,11 +83,17 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   // Refresh progress after returning from the player
   const wasActive = useRef(active);
   useEffect(() => {
+    let again: ReturnType<typeof setTimeout> | null = null;
     if (active && !wasActive.current && item) {
       load();
+      // (again a moment later: the player tells the server its last position while closing)
+      again = setTimeout(load, 2500);
       requestFocus(playRef, 120);
     }
     wasActive.current = active;
+    return () => {
+      if (again) clearTimeout(again);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 

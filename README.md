@@ -21,7 +21,8 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 - **Sign in** with your server address and username/password, or **Quick Connect** (no typing on the remote).
 - **Profiles**: sign in several people on one TV. PHOENIXA asks **"Who's watching?"** when it starts (with one profile it opens straight to Home). Switch any time from **Profile → Settings**, add or remove people under **Manage profiles**.
 - **Top bar** that never moves: **Home · Library · Search · Add · Profile**, with the clock on the right. **Library** shows every library and Favorites on one page.
-- **Home**: featured carousel with title logos and badges, Continue Watching, Next Up, Recently Added for each library, My Favorites. Grey placeholder cards while pages load.
+- **Glass highlight**: the highlighted card lifts up with a soft frosted sheen, a thin bright edge and a light glare sweeping across.
+- **Home**: featured carousel with title logos and badges (the text sits on a dark glass panel so it stays readable on bright pictures), Continue Watching, Next Up, Recently Added for each library, My Favorites. Grey placeholder cards while pages load.
 - **Library grids** (Recently Added, A–Z, Top Rated, Release Year, Random), **Favorites** with filters, **Search**. Right at the end of a row continues on the next row.
 - **Details**: logo, info, genres, tagline, "Ends at", Version / Audio / Subtitles pickers, seasons and episodes, Cast & Crew, actor pages with biography, More Like This, Watched and Favourite.
 - **Extras**: trailers, behind the scenes, deleted scenes and featurettes stored with the title play right on its page.
@@ -30,8 +31,10 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 - **Messages from the server owner** (Torvia → Push notifications → Send a message) appear as a banner at the top of the screen, even while a movie is playing.
 - **Player**: plays the original file straight from your server (no transcoding), audio and subtitle tracks with real language names. Your language choice is **remembered per series**: pick Malayalam audio with English subtitles once, and every episode of that show starts the same way. Speed, screen size, synopsis and cast, seek bar with hold-to-scrub, ±10 s, auto-play next episode (specials are skipped), watch progress synced to your server.
 - **Quick options**: press **Menu** in the player for subtitles, audio, speed, screen size, next episode, Watch together and info.
-- **Search & Add** for servers with the [Torvia](https://github.com/hansonds/Torvia-Jellyfin) plugin: search, filter releases, add to TorBox, My adds.
-- **11 colour themes**, card size, streaming quality, auto-play and carousel settings, **About** page.
+- **Search & Add** for servers with the [Torvia](https://github.com/hansonds/Torvia-Jellyfin) plugin: search, filter releases, add to TorBox, My adds. An add is sent only once (never twice by a retry or a double press).
+- **Dashboard for server admins** (Settings → Dashboard): who's watching now with live progress, recent activity, signed-in devices (rename or sign out), scan all libraries, restart or shut down the server, and for Torvia servers: sync with TorBox, update Torvia and send a message to everyone.
+- **Watching a finished title again** takes off its watched tick, so the new progress is saved and it shows under Continue Watching.
+- **11 colour themes**, card size, streaming quality, auto-play and carousel settings, **About** page. The last crash report is shown only to server admins.
 
 ### Audio on Vega OS
 Fire TV devices with Vega OS can't play **Dolby TrueHD**, and play **DTS** only by passing it to a soundbar or receiver that supports DTS. PHOENIXA picks another audio track of the file (for example AC3 or E-AC3) when there is one, and tells you clearly when a file has no audio track this TV can play.

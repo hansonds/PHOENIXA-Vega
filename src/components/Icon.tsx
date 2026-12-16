@@ -46,6 +46,19 @@ const ICONS = {
   theaters: require('../../assets/icons/theaters.png'),
   collections_bookmark: require('../../assets/icons/collections_bookmark.png'),
   person_add: require('../../assets/icons/person_add.png'),
+  sync: require('../../assets/icons/sync.png'),
+  refresh: require('../../assets/icons/refresh.png'),
+  restart_alt: require('../../assets/icons/restart_alt.png'),
+  power_settings_new: require('../../assets/icons/power_settings_new.png'),
+  edit: require('../../assets/icons/edit.png'),
+  devices: require('../../assets/icons/devices.png'),
+  phone_android: require('../../assets/icons/phone_android.png'),
+  computer: require('../../assets/icons/computer.png'),
+  system_update: require('../../assets/icons/system_update.png'),
+  send: require('../../assets/icons/send.png'),
+  play_arrow: require('../../assets/icons/play_arrow.png'),
+  delete_outline: require('../../assets/icons/delete_outline.png'),
+  dashboard: require('../../assets/icons/dashboard.png'),
 };
 
 export type IconName = keyof typeof ICONS;

@@ -127,7 +127,7 @@ function NavPill({ text, icon, avatar, selected, preferred, onPress, onFocused }
 }) {
   const P = usePalette();
   return (
-    <FocusSurface onPress={onPress} radius={20} focusedScale={1.04} borderWidth={0} glow={false}
+    <FocusSurface onPress={onPress} radius={20} focusedScale={1.04} borderWidth={0} glow={false} decorate={false}
       style={{ height: dp(40) }} hasTVPreferredFocus={preferred} onFocused={onFocused}>
       {focused => {
         const tint = focused ? P.onFocus : selected ? P.text : P.textDim;

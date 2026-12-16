@@ -86,8 +86,8 @@ export const api = {
   },
 
   /** Raw call for plugin APIs: returns the HTTP status and body instead of throwing on errors */
-  async raw(method: string, path: string, body?: unknown): Promise<[number, string]> {
-    const resp = await request(method, api.server + path, body, prefs.token, 75000);
+  async raw(method: string, path: string, body?: unknown, timeoutMs = 75000): Promise<[number, string]> {
+    const resp = await request(method, api.server + path, body, prefs.token, timeoutMs);
     return [resp.status, await resp.text()];
   },
 

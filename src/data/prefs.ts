@@ -28,6 +28,10 @@ interface Values {
   deviceId: string | null;
   /** Reason for the last crash, shown in Settings (helps fixing it) */
   lastCrash: string | null;
+  /** App version the last crash happened in (a crash from before an update is already fixed) */
+  lastCrashVersion: string | null;
+  /** Was the signed-in user a server admin the last time we asked (shows Dashboard straight away) */
+  lastAdmin: boolean;
   /** Profile picture tag of the signed-in person */
   userImageTag: string | null;
   /** Audio / subtitle language picked for one series (so every episode of it starts the same way) */
@@ -67,6 +71,8 @@ const defaults: Values = {
   theme: 1,
   deviceId: null,
   lastCrash: null,
+  lastCrashVersion: null,
+  lastAdmin: false,
   userImageTag: null,
   seriesAudio: {},
   seriesSub: {},
@@ -131,6 +137,10 @@ class PrefsImpl {
   get deviceId(): string { return values.deviceId ?? ''; }
   get lastCrash() { return values.lastCrash; }
   set lastCrash(v: string | null) { values.lastCrash = v; save(); }
+  get lastCrashVersion() { return values.lastCrashVersion ?? null; }
+  set lastCrashVersion(v: string | null) { values.lastCrashVersion = v; save(); }
+  get lastAdmin() { return !!values.lastAdmin; }
+  set lastAdmin(v: boolean) { values.lastAdmin = v; save(); }
 
   set deviceId(v: string) { values.deviceId = v; save(); }
   get userImageTag() { return values.userImageTag; }
@@ -187,6 +197,7 @@ class PrefsImpl {
     values.token = p.token;
     values.deviceId = p.deviceId;
     values.userImageTag = p.imageTag;
+    values.lastAdmin = false;
     save();
   }
 
@@ -194,6 +205,7 @@ class PrefsImpl {
   prepareNewSignIn() {
     void this.profiles; // makes sure the current sign-in is saved as a profile first
     values.deviceId = uuid();
+    values.lastAdmin = false;
     save();
   }
 
