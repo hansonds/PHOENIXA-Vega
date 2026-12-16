@@ -161,16 +161,45 @@ export function HomeScreen({ active }: { active: boolean }) {
 
   // Coming back to Home (from a details page or the player) or to the app: refresh Continue Watching / Next Up
   const again = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  /**
+   * After a refresh the highlighted card may be gone (a title you finished leaves Continue Watching):
+   * then the highlight moves to the first card of the same row, or up to the banner's Play button.
+   */
+  const keepFocus = () => {
+    setTimeout(() => {
+      if (!activeRef.current || st.heroMode) return;
+      const key = st.lastFocusKey;
+      if (!key || cardRefs.get(key)?.current) return;
+      const rowKey = key.split('/')[0];
+      const row = st.rows.find(r => r.key === rowKey);
+      const first = row?.items[0] ? cardRefs.get(`${row.key}/${row.items[0].id}`) : undefined;
+      if (first?.current) {
+        st.lastFocusKey = `${row!.key}/${row!.items[0].id}`;
+        requestFocus(first);
+      } else {
+        setHero(true);
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+        requestFocus(playRef);
+      }
+    }, 150);
+  };
+  const refreshed = () => {
+    rerender();
+    keepFocus();
+  };
   const refreshIfStale = useCallback(() => {
     if (st.loaded && Date.now() - st.lastRefresh > 4000) {
-      st.load(false).then(rerender);
+      st.load(false).then(refreshed);
       // Again a moment later, once the server has the position the player sent while closing
       if (again.current) clearTimeout(again.current);
       again.current = setTimeout(() => {
         again.current = null;
-        st.load(false).then(rerender);
+        st.load(false).then(refreshed);
       }, 2500);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st, rerender]);
   useEffect(() => {
     if (active) refreshIfStale();

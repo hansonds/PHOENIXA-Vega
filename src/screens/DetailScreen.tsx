@@ -66,6 +66,14 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
         setNextUp(nu);
         if (!selectedSeasonRef.current) {
           setSelectedSeason(s.find(se => se.id === nu?.seasonId) ?? s.find(se => (se.unplayedCount ?? 0) > 0) ?? s[0] ?? null);
+        } else {
+          // Coming back after watching: the open season's episodes get their new watched ticks and progress
+          const open = selectedSeasonRef.current;
+          api.episodes(it.id, open.id)
+            .then(e => {
+              if (selectedSeasonRef.current?.id === open.id) setEpisodes(e);
+            })
+            .catch(() => {});
         }
       }
       if (isCollection(it)) setChildren(await api.children(it.id).catch(() => [] as Item[]));
@@ -191,6 +199,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
               onFocusRow={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
               onPlay={onPlay}
               onChanged={setItem}
+              onRefresh={load}
             />
 
             {isMovieLike && src ? (
@@ -443,8 +452,10 @@ function SelectorChip({ caption, value, onPress, ref }: { caption: string; value
   );
 }
 
-function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onFocusRow }: {
+function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onRefresh, onFocusRow }: {
   item: Item;
+  /** Loads the page again (a whole series marked watched: its episodes and Next Up change too) */
+  onRefresh: () => void;
   nextUp: Item | null;
   playRef: React.RefObject<any>;
   onPlay: (fromStart: boolean) => void;
@@ -474,7 +485,11 @@ function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onFocusRow }: {
         onPress={() => {
           const v = !item.played;
           onChanged({ ...item, played: v, playbackPositionTicks: v ? 0 : item.playbackPositionTicks, playedPercentage: null });
-          api.setPlayed(item.id, v).catch(() => {});
+          api.setPlayed(item.id, v)
+            .then(() => {
+              if (isSeries(item)) onRefresh();
+            })
+            .catch(() => {});
         }}
       />
       <NovaButton

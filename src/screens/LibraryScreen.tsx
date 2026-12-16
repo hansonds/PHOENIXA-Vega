@@ -26,21 +26,30 @@ export function LibraryScreen({ lib }: { lib: Library }) {
   const loading = useRef(false);
   const itemsRef = useRef<Item[]>([]);
   const totalRef = useRef(-1);
+  /** How many the server has sent so far (the next page starts here, even if some were repeats) */
+  const offsetRef = useRef(0);
   const gen = useRef(0);
 
   const loadMore = useCallback(async (reset: boolean) => {
     if (loading.current && !reset) return;
-    if (!reset && totalRef.current >= 0 && itemsRef.current.length >= totalRef.current) return;
+    if (!reset && totalRef.current >= 0 && offsetRef.current >= totalRef.current) return;
     loading.current = true;
     const g = gen.current;
     try {
       const s = SORTS[sortIdx];
-      const [page, t] = await api.libraryItems(lib, s.by, s.order, reset ? 0 : itemsRef.current.length, 60);
+      const [page, t] = await api.libraryItems(lib, s.by, s.order, reset ? 0 : offsetRef.current, 60);
       if (g !== gen.current) return;
-      itemsRef.current = reset ? page : [...itemsRef.current, ...page];
-      totalRef.current = t;
+      offsetRef.current = (reset ? 0 : offsetRef.current) + page.length;
+      // A title already shown isn't added again (Random gives every page a new shuffle)
+      if (reset) itemsRef.current = page;
+      else {
+        const seen = new Set(itemsRef.current.map(x => x.id));
+        itemsRef.current = [...itemsRef.current, ...page.filter(x => !seen.has(x.id))];
+      }
+      // An empty page means the end, whatever the count said (no endless asking)
+      totalRef.current = page.length === 0 ? offsetRef.current : t;
       setItems(itemsRef.current);
-      setTotal(t);
+      setTotal(totalRef.current);
       setError(null);
     } catch (e: any) {
       if (g === gen.current) setError(e?.message ?? "Couldn't load");
@@ -54,6 +63,7 @@ export function LibraryScreen({ lib }: { lib: Library }) {
     loading.current = false;
     itemsRef.current = [];
     totalRef.current = -1;
+    offsetRef.current = 0;
     setItems([]);
     setTotal(-1);
     loadMore(true);

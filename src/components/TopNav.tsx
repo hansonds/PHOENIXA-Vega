@@ -33,7 +33,7 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
   const P = usePalette();
   const k = selected.kind;
   const inLibrary = k === 'Libraries' || k === 'Lib' || k === 'Favorites';
-  const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About';
+  const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About' || k === 'Dashboard';
   const inAdd = k === 'Torvia' || k === 'TorviaTitle';
   const items: Array<{ text: string; icon: IconName | null; avatar?: boolean; sel: boolean; go: () => void }> = [
     { text: 'Home', icon: 'home', sel: k === 'Home', go: () => k !== 'Home' && nav.tab({ kind: 'Home' }) },

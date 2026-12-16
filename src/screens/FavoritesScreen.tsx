@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../data/jellyfin';
 import { Item } from '../data/models';
@@ -22,9 +22,14 @@ export function FavoritesScreen({ active }: { active: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
+  const shownFilter = useRef(filter);
   useEffect(() => {
     let live = true;
-    setItems(null);
+    // A new filter starts empty; coming back to the page refreshes in place (the highlight stays on its poster)
+    if (shownFilter.current !== filter) {
+      shownFilter.current = filter;
+      setItems(null);
+    }
     api.favorites(FILTERS[filter][1], 300)
       .then(l => live && (setItems(l), setError(null)))
       .catch(e => live && (setError(e?.message ?? "Couldn't load"), setItems([])));

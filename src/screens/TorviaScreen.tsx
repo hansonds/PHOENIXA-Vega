@@ -70,6 +70,7 @@ function SearchTab() {
     if (q.length < 2) {
       setResults([]);
       setError(null);
+      setLoading(false);
       return;
     }
     if (q === memory.lastSearched && results.length && runs === 0) return;

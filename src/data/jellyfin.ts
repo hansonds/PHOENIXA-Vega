@@ -226,7 +226,9 @@ export const api = {
     ),
 
   userImage(): string {
-    return `${api.server}/Users/${api.userId}/Images/Primary?maxWidth=120&quality=90`;
+    // With the picture's tag when known, so a new picture shows up instead of the old cached one
+    const tag = prefs.userImageTag ? `&tag=${prefs.userImageTag}` : '';
+    return `${api.server}/Users/${api.userId}/Images/Primary?maxWidth=120&quality=90${tag}`;
   },
 
   /** A saved person's profile picture (null when they have none) */

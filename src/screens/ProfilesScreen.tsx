@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { api } from '../data/jellyfin';
+import { SyncPlay } from '../syncplay/syncplay';
 import { Profile, prefs, profileKey } from '../data/prefs';
 import { useBack } from '../nav/back';
 import { FocusSurface } from '../components/FocusSurface';
@@ -51,7 +52,9 @@ export function ProfilesScreen({ active, onChoose, onAdd, onBack }: {
   useEffect(() => {
     if (active) requestFocus(firstRef, 120);
   }, [refocus, active, manage]);
-  useBack(active && !!onBack && !confirm, () => onBack?.());
+  // Back to the previous page only while someone is still signed in (the signed-in profile may just have been removed)
+  const canBack = !!onBack && api.isLoggedIn;
+  useBack(active && canBack && !confirm, () => onBack?.());
 
   const size = 132;
   return (
@@ -72,7 +75,7 @@ export function ProfilesScreen({ active, onChoose, onAdd, onBack }: {
               color={colorFor(p.userName)}
               image={api.profileImage(p)}
               badge={manage ? 'close' : null}
-              current={!manage && profileKey(p) === activeKey && !!onBack}
+              current={!manage && profileKey(p) === activeKey && canBack}
               onPress={() => (manage ? setConfirm(p) : onChoose(p))}
             />
           ))}
@@ -113,6 +116,8 @@ export function ProfilesScreen({ active, onChoose, onAdd, onBack }: {
           ]}
           onSelect={i => {
             if (i === 0) {
+              // The signed-in person: leave their watch party first, while still signed in as them
+              if (profileKey(confirm) === activeKey && SyncPlay.inGroup) SyncPlay.leave();
               logoutProfile(confirm);
               prefs.removeProfile(confirm);
               const left = prefs.profiles;

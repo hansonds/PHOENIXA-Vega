@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { MediaStreamInfo } from '../data/models';
@@ -28,7 +28,10 @@ export function SubtitleSearch({ itemId, mediaSourceId, onAdded, onBack, dim = f
   // Remounting the list puts the highlight on its first row again
   const [page, setPage] = useState(0);
 
+  // Each search gets a number: answers from an older search (another language, or after Back) are ignored
+  const searchNo = useRef(0);
   const reset = () => {
+    searchNo.current++;
     setLang(null);
     setResults(null);
     setMessage(null);
@@ -46,7 +49,9 @@ export function SubtitleSearch({ itemId, mediaSourceId, onAdded, onBack, dim = f
     setResults(null);
     setMessage(null);
     setPage(p => p + 1);
+    const no = ++searchNo.current;
     RemoteSubs.search(itemId, l[0]).then(([list, err]) => {
+      if (no !== searchNo.current) return;
       setResults(list);
       setMessage(err ?? (list.length === 0 ? `No ${l[1]} subtitles found for this video. (Your server needs the OpenSubtitles plugin.)` : null));
       setPage(p => p + 1);

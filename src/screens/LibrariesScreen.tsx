@@ -28,9 +28,16 @@ export function LibrariesScreen() {
   useNav();
   useCardSize();
   const [failed, setFailed] = useState(false);
+  // The server answered (even with no libraries): stop showing the loading placeholders
+  const [answered, setAnswered] = useState(nav.libraries.length > 0);
   useEffect(() => {
     if (nav.libraries.length === 0) {
-      api.libraries().then(l => (nav.libraries = l)).catch(() => setFailed(true));
+      api.libraries()
+        .then(l => {
+          nav.libraries = l;
+          setAnswered(true);
+        })
+        .catch(() => setFailed(true));
     }
   }, []);
   const libs = nav.libraries.filter(l => ['movies', 'tvshows', 'boxsets', null, 'homevideos'].includes(l.collectionType));
@@ -51,7 +58,7 @@ export function LibrariesScreen() {
   const gap = 20;
   const avail = SCREEN_W - dp(SIDE) * 2;
   const cols = Math.max(1, Math.floor((avail + dp(gap)) / (dp(w) + dp(gap))));
-  const loading = libs.length === 0 && !failed;
+  const loading = libs.length === 0 && !failed && !answered && nav.libraries.length === 0;
 
   return (
     <View style={{ flex: 1 }}>

@@ -130,6 +130,12 @@ async function raw(method: string, path: string, body?: unknown): Promise<[numbe
   }
 }
 
+/** Creating or joining didn't work: close the connection again when we're in no group (returns the message) */
+function idle(msg: string): string {
+  if (!group) left(null);
+  return msg;
+}
+
 function left(msg: string | null) {
   group = null;
   playlist = [];
@@ -561,8 +567,8 @@ export const SyncPlay = {
   async create(startWith: Item | null): Promise<string | null> {
     if (!(await connect())) return "Couldn't connect to the server for SyncPlay.";
     const [code] = await raw('POST', '/SyncPlay/New', { GroupName: `${prefs.userName ?? 'PHOENIXA'}'s watch party` });
-    if (code < 200 || code > 299) return deniedText(code, 'create');
-    if (!(await waitFor(() => group !== null, 6000))) return "The server didn't answer. Try again.";
+    if (code < 200 || code > 299) return idle(deniedText(code, 'create'));
+    if (!(await waitFor(() => group !== null, 6000))) return idle("The server didn't answer. Try again.");
     if (startWith) await SyncPlay.playForEveryone(startWith);
     return null;
   },
@@ -570,8 +576,8 @@ export const SyncPlay = {
   async join(id: string): Promise<string | null> {
     if (!(await connect())) return "Couldn't connect to the server for SyncPlay.";
     const [code] = await raw('POST', '/SyncPlay/Join', { GroupId: id });
-    if (code < 200 || code > 299) return deniedText(code, 'join');
-    if (!(await waitFor(() => group !== null, 6000))) return "The server didn't answer. Try again.";
+    if (code < 200 || code > 299) return idle(deniedText(code, 'join'));
+    if (!(await waitFor(() => group !== null, 6000))) return idle("The server didn't answer. Try again.");
     return null;
   },
 

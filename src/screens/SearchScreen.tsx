@@ -26,6 +26,8 @@ export function SearchScreen() {
     const q = query.trim();
     if (q.length < 2) {
       setResults([]);
+      // A search that was still loading was cancelled: no more loading placeholders
+      setLoading(false);
       return;
     }
     let live = true;

@@ -700,6 +700,7 @@ function PlayerSession({
   };
   useEffect(() => () => {
     if (jump.current?.timer) clearTimeout(jump.current.timer);
+    if (scrubTimer.current) clearTimeout(scrubTimer.current);
   }, []);
 
   const changeSpeed = (s: number) => {
@@ -744,7 +745,8 @@ function PlayerSession({
     scrubLast.current = now;
     const step = scrubCount.current > 6 ? 30000 : 10000;
     const base = scrubPos.current ?? seekTarget() ?? (video.current?.currentTime ?? 0) * 1000;
-    const max = duration > 0 ? duration - 1000 : base + step;
+    const d = durationRef.current;
+    const max = d > 0 ? d - 1000 : base + step;
     const next = Math.max(0, Math.min(max, base + dir * step));
     scrubPos.current = next;
     setScrub(next);
