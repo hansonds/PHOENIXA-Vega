@@ -380,7 +380,8 @@ export function HomeScreen({ active }: { active: boolean }) {
         >
           {heroItem ? (
             <View style={{ height: heroH, justifyContent: 'flex-end', paddingHorizontal: dp(SIDE) }}>
-              <HeroInfo item={heroItem} />
+              {/* room: the banner minus the buttons row below it */}
+              <HeroInfo item={heroItem} room={heroH - dp(18) - dp(70)} />
               <View style={{ height: dp(18) }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: dp(16) }}>
                 <View style={{ flexDirection: 'row', columnGap: dp(14) }}>
@@ -489,15 +490,24 @@ function FavButton({ item, onFocused, nextFocusRight, ref }: { item: Item; onFoc
   );
 }
 
-function HeroInfo({ item }: { item: Item }) {
+function HeroInfo({ item, room }: { item: Item; room: number }) {
   const P = usePalette();
+  // Always fits below the top bar: when the text is too tall for the banner (a long title, a big logo,
+  // larger letters), it gets more compact step by step instead of sliding under the top bar
+  const [squeeze, setSqueeze] = useState(0);
+  useEffect(() => setSqueeze(0), [item.id]);
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     opacity.setValue(0);
     Animated.timing(opacity, { toValue: 1, duration: 450, useNativeDriver: true }).start();
   }, [item.id, opacity]);
   return (
-    <Animated.View style={{ maxWidth: dp(620), opacity }}>
+    <Animated.View
+      style={{ maxWidth: dp(620), opacity }}
+      onLayout={e => {
+        if (e.nativeEvent.layout.height > room + 1 && squeeze < 3) setSqueeze(s => s + 1);
+      }}
+    >
       {/* The text sits on a dark glass panel, so it stays readable on bright pictures */}
       <View style={{ flexDirection: 'row' }}>
         <Text
@@ -510,8 +520,8 @@ function HeroInfo({ item }: { item: Item }) {
         </Text>
       </View>
       <View style={{ height: dp(10) }} />
-      <TitleOrLogo item={item} maxLogoH={88} maxLogoW={340} big />
-      <View style={{ height: dp(10) }} />
+      <TitleOrLogo item={item} maxLogoH={squeeze >= 2 ? 60 : 88} maxLogoW={340} big={squeeze < 2} />
+      <View style={{ height: dp(squeeze >= 1 ? 6 : 10) }} />
       <View
         style={{
           borderRadius: dp(16), overflow: 'hidden', borderWidth: dp(1), borderColor: 'rgba(255,255,255,0.10)',
@@ -520,10 +530,18 @@ function HeroInfo({ item }: { item: Item }) {
         }}
       >
         <MetaRow item={item} />
-        <View style={{ height: dp(6) }} />
-        <Text style={[NovaType.Label, { color: P.text }]}>{item.genres.slice(0, 3).join(' • ')}</Text>
-        <View style={{ height: dp(4) }} />
-        <Text numberOfLines={2} style={[NovaType.Body, { color: 'rgba(255,255,255,0.88)' }]}>{item.overview}</Text>
+        {squeeze < 3 && item.genres.length ? (
+          <>
+            <View style={{ height: dp(6) }} />
+            <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{item.genres.slice(0, 3).join(' • ')}</Text>
+          </>
+        ) : null}
+        {item.overview ? (
+          <>
+            <View style={{ height: dp(4) }} />
+            <Text numberOfLines={squeeze >= 1 ? 1 : 2} style={[NovaType.Body, { color: 'rgba(255,255,255,0.88)' }]}>{item.overview}</Text>
+          </>
+        ) : null}
       </View>
     </Animated.View>
   );

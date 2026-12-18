@@ -700,7 +700,7 @@ function AddDialog({ release, tags, defaultTag, allowance, busy, onAdd, onDismis
       {tags.length > 1 ? (
         <>
           <Text style={[NovaType.Caption, { color: P.textFaint, marginTop: dp(14), marginBottom: dp(6) }]}>ADD TO</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ columnGap: dp(8) }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -dp(6) }} contentContainerStyle={{ columnGap: dp(8), paddingHorizontal: dp(6), paddingVertical: dp(4) }}>
             {tags.map(t => <SortChip key={t} text={t} selected={t === tag} onPress={() => setTag(t)} />)}
           </ScrollView>
         </>

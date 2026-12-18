@@ -79,9 +79,9 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
   return (
     <View style={{ flex: 1 }}>
       {/* Fixed info panel on the left (never scrolls away) + movies grid on the right */}
-      <View style={{ flex: 1, flexDirection: 'row', paddingLeft: dp(56), paddingTop: dp(36) }}>
+      <View style={{ flex: 1, flexDirection: 'row', paddingLeft: dp(46), paddingTop: dp(30) }}>
         {/* TV: a compact top (photo beside name, dates and place) so the biography gets the room */}
-        <ScrollView style={{ width: dp(380) }} contentContainerStyle={{ paddingRight: dp(28), paddingBottom: dp(24) }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ width: dp(390) }} contentContainerStyle={{ paddingLeft: dp(10), paddingRight: dp(28), paddingTop: dp(6), paddingBottom: dp(24) }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             <View
               style={{
@@ -154,7 +154,7 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
           ) : (
             <PosterGrid
               items={works}
-              width={SCREEN_W - dp(56) - dp(380)}
+              width={SCREEN_W - dp(46) - dp(390)}
               padStart={4}
               padEnd={56}
               padTop={16}

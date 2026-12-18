@@ -61,7 +61,11 @@ export function SidePanel({ title, width, options, onSelect, opaque = false }: {
       <Text style={[NovaType.Title, { color: P.text }]}>{title}</Text>
       <View style={{ height: dp(18) }} />
       {options.length === 0 ? <Text style={[NovaType.Body, { color: P.textDim }]}>No tracks available</Text> : null}
-      <ScrollView contentContainerStyle={{ rowGap: dp(8), paddingBottom: dp(20) }}>
+      {/* Room around the rows (the highlighted one grows a little): its edges are never cut off */}
+      <ScrollView
+        style={{ marginHorizontal: -dp(10), marginTop: -dp(6) }}
+        contentContainerStyle={{ rowGap: dp(8), paddingHorizontal: dp(10), paddingTop: dp(6), paddingBottom: dp(20) }}
+      >
         {options.map((o, i) => (
           <OptionRow key={i} label={o.label} detail={o.detail} selected={o.selected} preferred={i === first} onPress={() => onSelect(i)} />
         ))}

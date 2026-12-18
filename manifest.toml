@@ -2,7 +2,7 @@ schema-version = 1
 
 [package]
 title = "PHOENIXA"
-version = "1.4.1"
+version = "1.4.2"
 id = "org.phoenicx.nova"
 icon = "@image/icon.png"
 

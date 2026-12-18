@@ -90,6 +90,11 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   }, [load]);
 
   // Refresh progress after returning from the player
+  // The top part can be taller than the screen (logo, chips, story card): the buttons and the
+  // Version / Audio / Subtitles chips are always scrolled fully into view when they get the highlight
+  const viewH = useRef(SCREEN_H);
+  const headTall = useRef(0);
+  const showButtons = () => scrollRef.current?.scrollTo({ y: Math.max(0, headTall.current - viewH.current), animated: true });
   const [showStory, setShowStory] = useState(false);
   const storyRef = useRef<any>(null);
   const storyWasOpen = useRef(false);
@@ -169,8 +174,14 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   return (
     <View style={{ flex: 1 }}>
       <BackdropLayer uri={api.backdrop(it) ?? api.landscape(it, 1280)} kenBurns dim={0} />
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: dp(80) }} showsVerticalScrollIndicator={false}>
-        <View style={{ minHeight: headerH, justifyContent: 'flex-end' }}>
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: dp(80) }}
+        showsVerticalScrollIndicator={false}
+        onLayout={e => (viewH.current = e.nativeEvent.layout.height)}
+      >
+        <View style={{ minHeight: headerH, justifyContent: 'flex-end' }} onLayout={e => (headTall.current = e.nativeEvent.layout.height)}>
           <View style={{ paddingHorizontal: dp(SIDE), paddingBottom: dp(24), maxWidth: dp(720 + SIDE) }}>
             {isEpisode(it) && it.seriesName ? (
               <>
@@ -197,14 +208,15 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
             {/* TV: tagline, story and credits on a dark glass card (readable on any picture);
                 a long story makes the card selectable and OK opens it all */}
             <View style={{ height: dp(16) }} />
-            <StoryCard item={it} credits={credits} storyRef={storyRef} onOpen={() => setShowStory(true)} />
+            <StoryCard item={it} credits={credits} storyRef={storyRef} onOpen={() => setShowStory(true)}
+              onFocused={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
 
             <View style={{ height: dp(24) }} />
             <ActionRow
               item={it}
               nextUp={nextUp}
               playRef={playRef}
-              onFocusRow={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+              onFocusRow={showButtons}
               onPlay={onPlay}
               onChanged={setItem}
               onRefresh={load}
@@ -217,13 +229,13 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
             {isMovieLike && src ? (
               <View style={{ flexDirection: 'row', columnGap: dp(12), marginTop: dp(16) }}>
                 {it.mediaSources.length > 1 ? (
-                  <SelectorChip ref={chipRefs.version} caption="VERSION" value={sourceLabel(src)} onPress={() => openSheet('version')} />
+                  <SelectorChip ref={chipRefs.version} onFocused={showButtons} caption="VERSION" value={sourceLabel(src)} onPress={() => openSheet('version')} />
                 ) : null}
                 {sourceAudio(src).length ? (
-                  <SelectorChip ref={chipRefs.audio} caption="AUDIO" value={audioText} onPress={() => openSheet('audio')} />
+                  <SelectorChip ref={chipRefs.audio} onFocused={showButtons} caption="AUDIO" value={audioText} onPress={() => openSheet('audio')} />
                 ) : null}
                 <SelectorChip
-                  ref={chipRefs.subs}
+                  ref={chipRefs.subs} onFocused={showButtons}
                   caption="SUBTITLES"
                   value={subStream ? Lang.label(subStream)[0] : 'Off'}
                   onPress={() => openSheet('subs')}
@@ -444,12 +456,12 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
  * TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
  * selectable: OK opens the whole story (same as Android TV 2.3.7).
  */
-function StoryCard({ item, credits, storyRef, onOpen }: {
-  item: Item; credits: string[]; storyRef: React.RefObject<any>; onOpen: () => void;
+function StoryCard({ item, credits, storyRef, onOpen, onFocused }: {
+  item: Item; credits: string[]; storyRef: React.RefObject<any>; onOpen: () => void; onFocused: () => void;
 }) {
   const [linesMore, setLinesMore] = useState(false);
   const overview = item.overview?.trim() ?? '';
-  const more = !!overview && (linesMore || overview.length > 340);
+  const more = !!overview && (linesMore || overview.length > 260);
   if (!overview && !item.taglines.length && !credits.length) return null;
   const body = (focused: boolean) => (
     <View
@@ -464,8 +476,8 @@ function StoryCard({ item, credits, storyRef, onOpen }: {
       ) : null}
       {overview ? (
         <Text
-          numberOfLines={4}
-          onTextLayout={e => setLinesMore(e.nativeEvent.lines.length > 4)}
+          numberOfLines={3}
+          onTextLayout={e => setLinesMore(e.nativeEvent.lines.length > 3)}
           style={[NovaType.Body, { color: 'rgba(255,255,255,0.90)' }]}
         >
           {overview}
@@ -479,16 +491,18 @@ function StoryCard({ item, credits, storyRef, onOpen }: {
   );
   if (!more) return body(false);
   return (
-    <FocusSurface ref={storyRef} onPress={onOpen} radius={18} focusedScale={1.02}>
+    <FocusSurface ref={storyRef} onPress={onOpen} onFocused={onFocused} radius={18} focusedScale={1.02}>
       {focused => body(focused)}
     </FocusSurface>
   );
 }
 
-function SelectorChip({ caption, value, onPress, ref }: { caption: string; value: string; onPress: () => void } & { ref?: React.Ref<any> }) {
+function SelectorChip({ caption, value, onPress, onFocused, ref }: {
+  caption: string; value: string; onPress: () => void; onFocused?: () => void;
+} & { ref?: React.Ref<any> }) {
   const P = usePalette();
   return (
-    <FocusSurface ref={ref} onPress={onPress} radius={14} focusedScale={1.04} borderWidth={0} glow={false}>
+    <FocusSurface ref={ref} onPress={onPress} onFocused={onFocused} radius={14} focusedScale={1.04} borderWidth={0} glow={false}>
       {focused => (
         <View
           style={{

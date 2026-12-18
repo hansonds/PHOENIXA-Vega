@@ -604,7 +604,7 @@ function MessageComposer({ t }: { t: TorviaAdminInfo }) {
       <View style={{ height: dp(12) }} />
       <Text style={[NovaType.Caption, { color: P.textFaint }]}>SEND TO</Text>
       <View style={{ height: dp(6) }} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ columnGap: dp(8), paddingVertical: dp(4) }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -dp(6) }} contentContainerStyle={{ columnGap: dp(8), paddingVertical: dp(4), paddingHorizontal: dp(6) }}>
         <SortChip text="Everyone" selected={to.length === 0} onPress={() => setTo([])} />
         {/* Pick as many people as you like; press a name again to take it off */}
         {users.map(u => (
