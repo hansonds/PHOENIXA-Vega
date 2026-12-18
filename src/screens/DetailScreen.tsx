@@ -12,6 +12,7 @@ import { effectiveAudio } from '../player/deviceProfile';
 import { BackdropLayer } from '../components/Backdrop';
 import { FocusSurface } from '../components/FocusSurface';
 import { OptionSheet } from '../components/OptionSheet';
+import { BioOverlay, ReadItAll } from '../components/BioOverlay';
 import { requestFocus } from '../components/focus';
 import { TitleOrLogo } from '../components/TitleOrLogo';
 import { SubtitleSearch } from '../components/SubtitleSearch';
@@ -89,6 +90,14 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   }, [load]);
 
   // Refresh progress after returning from the player
+  const [showStory, setShowStory] = useState(false);
+  const storyRef = useRef<any>(null);
+  const storyWasOpen = useRef(false);
+  // The whole story closed: the remote's highlight goes back to the story card
+  useEffect(() => {
+    if (showStory) storyWasOpen.current = true;
+    else if (storyWasOpen.current) requestFocus(storyRef, 60);
+  }, [showStory]);
   const wasActive = useRef(active);
   useEffect(() => {
     let again: ReturnType<typeof setTimeout> | null = null;
@@ -185,13 +194,10 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
                 {it.genres.slice(0, 5).map(g => <GlassChip key={g} text={g} />)}
               </View>
             ) : null}
-            {it.taglines[0] ? (
-              <Text style={[NovaType.Body, { fontSize: sp(16), color: P.text, marginTop: dp(14) }]}>“{it.taglines[0]}”</Text>
-            ) : null}
-            <Text numberOfLines={3} style={[NovaType.Body, { color: P.textDim, marginTop: dp(12) }]}>{it.overview}</Text>
-            {credits.length ? (
-              <Text style={[NovaType.Label, { color: P.textFaint, marginTop: dp(12) }]}>{credits.join('   ·   ')}</Text>
-            ) : null}
+            {/* TV: tagline, story and credits on a dark glass card (readable on any picture);
+                a long story makes the card selectable and OK opens it all */}
+            <View style={{ height: dp(16) }} />
+            <StoryCard item={it} credits={credits} storyRef={storyRef} onOpen={() => setShowStory(true)} />
 
             <View style={{ height: dp(24) }} />
             <ActionRow
@@ -331,6 +337,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       </ScrollView>
 
       {sheet && src && active ? renderSheet() : null}
+      {showStory && active ? <BioOverlay name={it.name} bio={it.overview} onClose={() => setShowStory(false)} /> : null}
 
       {notice ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: dp(40), left: 0, right: 0, alignItems: 'center' }}>
@@ -431,6 +438,51 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       />
     );
   }
+}
+
+/**
+ * TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
+ * selectable: OK opens the whole story (same as Android TV 2.3.7).
+ */
+function StoryCard({ item, credits, storyRef, onOpen }: {
+  item: Item; credits: string[]; storyRef: React.RefObject<any>; onOpen: () => void;
+}) {
+  const [linesMore, setLinesMore] = useState(false);
+  const overview = item.overview?.trim() ?? '';
+  const more = !!overview && (linesMore || overview.length > 340);
+  if (!overview && !item.taglines.length && !credits.length) return null;
+  const body = (focused: boolean) => (
+    <View
+      style={{
+        paddingHorizontal: dp(18), paddingVertical: dp(14), borderRadius: dp(18), overflow: 'hidden',
+        borderWidth: dp(1), borderColor: 'rgba(255,255,255,0.10)',
+        experimental_backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,${focused ? 0.66 : 0.52}) 0%, rgba(0,0,0,${focused ? 0.72 : 0.6}) 100%)`,
+      }}
+    >
+      {item.taglines[0] ? (
+        <Text style={[NovaType.Body, { fontSize: sp(16), color: '#FFFFFF', marginBottom: dp(8) }]}>“{item.taglines[0]}”</Text>
+      ) : null}
+      {overview ? (
+        <Text
+          numberOfLines={4}
+          onTextLayout={e => setLinesMore(e.nativeEvent.lines.length > 4)}
+          style={[NovaType.Body, { color: 'rgba(255,255,255,0.90)' }]}
+        >
+          {overview}
+        </Text>
+      ) : null}
+      {credits.length ? (
+        <Text style={[NovaType.Label, { color: 'rgba(255,255,255,0.60)', marginTop: dp(10) }]}>{credits.join('   ·   ')}</Text>
+      ) : null}
+      {more ? <ReadItAll focused={focused} /> : null}
+    </View>
+  );
+  if (!more) return body(false);
+  return (
+    <FocusSurface ref={storyRef} onPress={onOpen} radius={18} focusedScale={1.02}>
+      {focused => body(focused)}
+    </FocusSurface>
+  );
 }
 
 function SelectorChip({ caption, value, onPress, ref }: { caption: string; value: string; onPress: () => void } & { ref?: React.Ref<any> }) {

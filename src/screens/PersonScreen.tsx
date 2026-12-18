@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Pressable, TVFocusGuideView, useTVEventHandler } from '@amazon-devices/react-native-kepler';
+import { BioOverlay, ReadItAll } from '../components/BioOverlay';
 import { api } from '../data/jellyfin';
 import { Item, isSeries } from '../data/models';
 import { FocusSurface } from '../components/FocusSurface';
-import { Icon } from '../components/Icon';
-import { useBack } from '../nav/back';
 import { nav } from '../nav/navigator';
 import { requestFocus } from '../components/focus';
 import { NetImage } from '../components/NetImage';
@@ -38,6 +36,7 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
   const [works, setWorks] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showBio, setShowBio] = useState(false);
+  const [bioMore, setBioMore] = useState(false);
   const readMoreRef = useRef<any>(null);
   const bioWasOpen = useRef(false);
 
@@ -81,47 +80,68 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
     <View style={{ flex: 1 }}>
       {/* Fixed info panel on the left (never scrolls away) + movies grid on the right */}
       <View style={{ flex: 1, flexDirection: 'row', paddingLeft: dp(56), paddingTop: dp(36) }}>
-        <View style={{ width: dp(360), paddingRight: dp(28) }}>
-          <View
-            style={{
-              width: dp(170), height: dp(220), borderRadius: dp(20), overflow: 'hidden', backgroundColor: P.surfaceHi,
-              borderWidth: dp(1), borderColor: Fixed.stroke, alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <Text style={[NovaType.Display, { color: P.textDim }]}>{name.slice(0, 1)}</Text>
-            <NetImage uri={api.image(personId, 'Primary', p?.primaryTag ?? null, 500)} style={StyleSheet.absoluteFill} />
+        {/* TV: a compact top (photo beside name, dates and place) so the biography gets the room */}
+        <ScrollView style={{ width: dp(380) }} contentContainerStyle={{ paddingRight: dp(28), paddingBottom: dp(24) }} showsVerticalScrollIndicator={false}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+            <View
+              style={{
+                width: dp(124), height: dp(164), borderRadius: dp(18), overflow: 'hidden', backgroundColor: P.surfaceHi,
+                borderWidth: dp(1), borderColor: Fixed.stroke, alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <Text style={[NovaType.Display, { color: P.textDim }]}>{name.slice(0, 1)}</Text>
+              <NetImage uri={api.image(personId, 'Primary', p?.primaryTag ?? null, 500)} style={StyleSheet.absoluteFill} />
+            </View>
+            <View style={{ width: dp(16) }} />
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={2} style={[NovaType.Title, { fontSize: sp(24), color: P.text }]}>{p?.name ?? name}</Text>
+              {birth ? (
+                <>
+                  <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>Born {prettyDate(birth)}</Text>
+                  {!death ? <Text numberOfLines={1} style={[NovaType.Label, { color: P.accent }]}>Age {ageBetween(birth, new Date())}</Text> : null}
+                </>
+              ) : null}
+              {death ? (
+                <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>
+                  Died {prettyDate(death)}{birth ? ` · ${ageBetween(birth, death)}` : ''}
+                </Text>
+              ) : null}
+              {p?.locations[0] ? (
+                <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim, marginTop: dp(4) }]}>{p.locations[0]}</Text>
+              ) : null}
+            </View>
           </View>
-          <View style={{ height: dp(16) }} />
-          <Text numberOfLines={2} style={[NovaType.Title, { color: P.text }]}>{p?.name ?? name}</Text>
-          <View style={{ height: dp(10) }} />
-          {birth ? (
-            <View style={{ flexDirection: 'row', columnGap: dp(8), marginBottom: dp(8) }}>
-              <GlassChip text={`Born ${prettyDate(birth)}`} />
-              {!death ? <GlassChip text={`Age ${ageBetween(birth, new Date())}`} accent={P.accent} /> : null}
-            </View>
-          ) : null}
-          {death ? <GlassChip text={`Died ${prettyDate(death)}`} style={{ alignSelf: 'flex-start', marginBottom: dp(8) }} /> : null}
-          {p?.locations[0] ? (
-            <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim, marginBottom: dp(10) }]}>Born in {p.locations[0]}</Text>
-          ) : null}
-          <Stats nMovies={nMovies} nShows={nShows} span={span} />
           <View style={{ height: dp(14) }} />
-          <Text numberOfLines={6} style={[NovaType.Label, { fontSize: sp(13), lineHeight: sp(19), color: P.textDim }]}>
-            {bio ?? 'No biography available.'}
-          </Text>
-          {bio && bio.length > 260 ? (
-            // A small round arrow (not a big button): opens the whole biography
-            <View style={{ flexDirection: 'row', marginTop: dp(10) }}>
-              <FocusSurface ref={readMoreRef} onPress={() => setShowBio(true)} radius={18} focusedScale={1.12}>
-                {focused => (
-                  <View style={{ width: dp(36), height: dp(36), alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? P.focus : '#FFFFFF1F' }}>
-                    <Icon name="keyboard_arrow_down" size={24} color={focused ? P.onFocus : P.text} />
-                  </View>
-                )}
-              </FocusSurface>
-            </View>
-          ) : null}
-        </View>
+          <Stats nMovies={nMovies} nShows={nShows} span={span} center />
+          <View style={{ height: dp(14) }} />
+          {bio === null ? (
+            <Text style={[NovaType.Label, { color: P.textFaint }]}>No biography available.</Text>
+          ) : (
+            // The biography on a dark glass card: the whole card takes the remote's highlight, OK opens it all
+            <FocusSurface ref={readMoreRef} onPress={() => setShowBio(true)} radius={18} focusedScale={1.02}>
+              {focused => (
+                <View
+                  style={{
+                    paddingHorizontal: dp(16), paddingVertical: dp(14), borderRadius: dp(18),
+                    backgroundColor: `rgba(0,0,0,${focused ? 0.62 : 0.5})`,
+                    borderWidth: dp(1), borderColor: focused ? 'transparent' : 'rgba(255,255,255,0.10)',
+                  }}
+                >
+                  <Text style={[NovaType.Caption, { color: P.accent }]}>BIOGRAPHY</Text>
+                  <View style={{ height: dp(6) }} />
+                  <Text
+                    numberOfLines={9}
+                    onTextLayout={e => setBioMore(e.nativeEvent.lines.length > 9)}
+                    style={[NovaType.Body, { fontSize: sp(14), lineHeight: sp(21), color: 'rgba(255,255,255,0.90)' }]}
+                  >
+                    {bio}
+                  </Text>
+                  {bioMore || bio.length > 400 ? <ReadItAll focused={focused} /> : null}
+                </View>
+              )}
+            </FocusSurface>
+          )}
+        </ScrollView>
 
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: dp(56) }}>
@@ -134,7 +154,7 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
           ) : (
             <PosterGrid
               items={works}
-              width={SCREEN_W - dp(56) - dp(360)}
+              width={SCREEN_W - dp(56) - dp(380)}
               padStart={4}
               padEnd={56}
               padTop={16}
@@ -150,7 +170,7 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
 }
 
 /** Movies · Shows · Years active, as three small numbers */
-function Stats({ nMovies, nShows, span }: { nMovies: number; nShows: number; span: string | null }) {
+function Stats({ nMovies, nShows, span, center = false }: { nMovies: number; nShows: number; span: string | null; center?: boolean }) {
   const P = usePalette();
   const cells: Array<[string, string]> = [];
   if (nMovies > 0) cells.push([`${nMovies}`, nMovies === 1 ? 'Movie' : 'Movies']);
@@ -160,7 +180,7 @@ function Stats({ nMovies, nShows, span }: { nMovies: number; nShows: number; spa
   return (
     <View
       style={{
-        flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', columnGap: dp(18), borderRadius: dp(16),
+        flexDirection: 'row', alignSelf: center ? 'stretch' : 'flex-start', justifyContent: 'center', alignItems: 'center', columnGap: dp(18), borderRadius: dp(16),
         backgroundColor: '#FFFFFF14', borderWidth: dp(1), borderColor: Fixed.stroke, paddingVertical: dp(10), paddingHorizontal: dp(6),
       }}
     >
@@ -174,49 +194,3 @@ function Stats({ nMovies, nShows, span }: { nMovies: number; nShows: number; spa
   );
 }
 
-/** Full biography, scrolled with up/down on the remote; Back or OK closes it. */
-function BioOverlay({ name, bio, onClose }: { name: string; bio: string; onClose: () => void }) {
-  const P = usePalette();
-  const scroll = useRef<ScrollView>(null);
-  const y = useRef(0);
-  useBack(true, onClose);
-  useTVEventHandler(e => {
-    if (e.eventKeyAction !== 0) return;
-    if (e.eventType === 'down') {
-      y.current += dp(130);
-      scroll.current?.scrollTo({ y: y.current, animated: true });
-    } else if (e.eventType === 'up') {
-      y.current = Math.max(0, y.current - dp(130));
-      scroll.current?.scrollTo({ y: y.current, animated: true });
-    }
-  });
-  return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(P.bgDeep, 0.9), alignItems: 'center', justifyContent: 'center' }]}>
-      <View
-        style={{
-          width: Math.min(dp(900), SCREEN_W * 0.8), height: '82%', borderRadius: dp(26), backgroundColor: P.surface,
-          borderWidth: dp(1), borderColor: Fixed.stroke, padding: dp(36),
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={[NovaType.Title, { color: P.text, flex: 1 }]}>{name}</Text>
-          <Text style={[NovaType.Label, { color: P.textFaint }]}>▲ ▼ scroll   ·   Back to close</Text>
-        </View>
-        <View style={{ height: dp(18) }} />
-        {/* One focus target that keeps the highlight in the panel; OK closes */}
-        <TVFocusGuideView trapFocusUp trapFocusDown trapFocusLeft trapFocusRight style={{ flex: 1 }}>
-        <Pressable hasTVPreferredFocus onPress={onClose} style={{ flex: 1 }}>
-          <ScrollView
-            ref={scroll}
-            focusable={false}
-            onScroll={e => (y.current = e.nativeEvent.contentOffset.y)}
-            scrollEventThrottle={32}
-          >
-            <Text style={[NovaType.Body, { fontSize: sp(17), lineHeight: sp(28), color: P.text }]}>{bio}</Text>
-          </ScrollView>
-        </Pressable>
-        </TVFocusGuideView>
-      </View>
-    </View>
-  );
-}
