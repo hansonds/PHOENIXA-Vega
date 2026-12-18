@@ -234,6 +234,16 @@ export const admin = {
 
   // ---------- Torvia ----------
 
+  /** Is the Torvia plugin on the server? Its version when it is, "" when not; null = couldn't check */
+  async torviaVersion(): Promise<string | null> {
+    try {
+      const p = arr(await get('/Plugins')).find(x => sameId(s(x, 'Id'), TORVIA_ID) || s(x, 'Name').toLowerCase() === 'torvia');
+      return p ? s(p, 'Version') || '?' : '';
+    } catch {
+      return null;
+    }
+  },
+
   /** null when the server doesn't have Torvia */
   async torvia(): Promise<TorviaAdminInfo | null> {
     let plugins: any[];

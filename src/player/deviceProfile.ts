@@ -25,7 +25,26 @@ export function deviceProfile(): object {
     TranscodingProfiles: [],
     SubtitleProfiles: subs,
     ContainerProfiles: [],
-    CodecProfiles: [],
+    // HDR (same as Android 2.3.1): HDR10 / HDR10+ / HLG and Dolby Vision with an HDR10 / HLG / SDR base
+    // play as they are (every Vega Fire TV decodes 10-bit HEVC; the TV switches into HDR by itself).
+    // Dolby Vision only (profile 5) is left out: without a Dolby Vision decoder its colours come out wrong.
+    CodecProfiles: [
+      {
+        Type: 'Video',
+        Codec: 'hevc,h265',
+        Conditions: [{
+          Condition: 'EqualsAny',
+          Property: 'VideoRangeType',
+          Value: 'SDR|HDR10|HDR10Plus|HLG|DOVIWithHDR10|DOVIWithHDR10Plus|DOVIWithHLG|DOVIWithSDR|DOVIWithEL|DOVIWithELHDR10Plus',
+          IsRequired: false,
+        }],
+      },
+      {
+        Type: 'Video',
+        Codec: 'av1,vp9',
+        Conditions: [{ Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG', IsRequired: false }],
+      },
+    ],
   };
   return cached;
 }

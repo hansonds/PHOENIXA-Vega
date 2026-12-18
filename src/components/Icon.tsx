@@ -48,6 +48,8 @@ const ICONS = {
   person_add: require('../../assets/icons/person_add.png'),
   sync: require('../../assets/icons/sync.png'),
   mic: require('../../assets/icons/mic.png'),
+  extension: require('../../assets/icons/extension.png'),
+  keyboard_arrow_down: require('../../assets/icons/keyboard_arrow_down.png'),
   refresh: require('../../assets/icons/refresh.png'),
   restart_alt: require('../../assets/icons/restart_alt.png'),
   power_settings_new: require('../../assets/icons/power_settings_new.png'),

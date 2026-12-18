@@ -141,12 +141,26 @@ export const accentH = (P: NovaPalette) => `linear-gradient(to right, ${P.accent
 
 // ---------- Type (same sizes as NovaType) ----------
 
+/**
+ * Outfit: a clean, cinematic font, the same as Android PHOENIXA (assets/fonts; other alphabets such as
+ * Malayalam fall back to the TV's own). Each weight is its own font file, so use W[weight] instead of
+ * fontWeight: W[700] = Outfit Bold.
+ */
+export const W: Record<400 | 500 | 600 | 700 | 800 | 900, { fontFamily: string; fontWeight: 'normal' }> = {
+  400: { fontFamily: 'Outfit', fontWeight: 'normal' },
+  500: { fontFamily: 'Outfit Medium', fontWeight: 'normal' },
+  600: { fontFamily: 'Outfit SemiBold', fontWeight: 'normal' },
+  700: { fontFamily: 'Outfit Bold', fontWeight: 'normal' },
+  800: { fontFamily: 'Outfit ExtraBold', fontWeight: 'normal' },
+  900: { fontFamily: 'Outfit ExtraBold', fontWeight: 'normal' },
+};
+
 export const NovaType: Record<'Display' | 'Title' | 'Section' | 'Body' | 'Label' | 'Caption' | 'Button', TextStyle> = {
-  Display: { fontWeight: '900', fontSize: sp(52), letterSpacing: sp(-1), lineHeight: sp(56) },
-  Title: { fontWeight: '700', fontSize: sp(30), letterSpacing: sp(-0.5) },
-  Section: { fontWeight: '600', fontSize: sp(19), letterSpacing: sp(0.2) },
-  Body: { fontWeight: '400', fontSize: sp(15), lineHeight: sp(23) },
-  Label: { fontWeight: '500', fontSize: sp(13), letterSpacing: sp(0.3) },
-  Caption: { fontWeight: '500', fontSize: sp(11), letterSpacing: sp(1.4) },
-  Button: { fontWeight: '600', fontSize: sp(15), letterSpacing: sp(0.3) },
+  Display: { ...W[900], fontSize: sp(52), letterSpacing: sp(-1), lineHeight: sp(56) },
+  Title: { ...W[700], fontSize: sp(30), letterSpacing: sp(-0.5) },
+  Section: { ...W[600], fontSize: sp(19), letterSpacing: sp(0.2) },
+  Body: { ...W[400], fontSize: sp(15), lineHeight: sp(23) },
+  Label: { ...W[500], fontSize: sp(13), letterSpacing: sp(0.3) },
+  Caption: { ...W[500], fontSize: sp(11), letterSpacing: sp(1.4) },
+  Button: { ...W[600], fontSize: sp(15), letterSpacing: sp(0.3) },
 };

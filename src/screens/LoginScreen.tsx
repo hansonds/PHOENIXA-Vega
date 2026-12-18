@@ -6,7 +6,7 @@ import { useBack } from '../nav/back';
 import { NovaTextField, NovaTextFieldHandle } from '../components/NovaTextField';
 import { NovaButton, NovaLoader } from '../components/Widgets';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad, W } from '../theme/theme';
 
 const LOGO = require('../../assets/image/logo_stacked.png');
 
@@ -131,7 +131,7 @@ export function LoginScreen({ onLoggedIn, onCancel, active = true }: { onLoggedI
       <View style={{ flex: 1 }}>
         <Image source={LOGO} style={{ width: dp(230), height: dp(230) }} resizeMode="contain" />
         <View style={{ height: dp(24) }} />
-        <Text style={[NovaType.Section, { fontWeight: '400', color: P.textDim }]}>Your cinema, reimagined.</Text>
+        <Text style={[NovaType.Section, { ...W[400], color: P.textDim }]}>Your cinema, reimagined.</Text>
       </View>
 
       {/* Glass card */}

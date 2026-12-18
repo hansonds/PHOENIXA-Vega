@@ -1,11 +1,11 @@
 import React, { ReactNode, useEffect, useRef } from 'react';
 import { Animated, Easing, FlatList, StyleProp, Text, View, ViewStyle } from 'react-native';
 import {
-  Item, episodeLabel, isEpisode, isSeries, progress as itemProgress, qualityBadges, runtimeMinutes,
+  Item, episodeLabel, isEpisode, isSeries, progress as itemProgress, qualityBadges, audioLanguages, runtimeMinutes,
 } from '../data/models';
 import { api } from '../data/jellyfin';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, accentDiag, accentH, alpha, usePalette, grad } from '../theme/theme';
+import { Fixed, NovaType, accentDiag, accentH, alpha, usePalette, grad, W } from '../theme/theme';
 import { UiScale } from '../theme/uiScale';
 import { FocusSurface } from './FocusSurface';
 import { Icon, IconName } from './Icon';
@@ -108,7 +108,27 @@ export function GlassChip({ text, accent, style }: { text: string; accent?: stri
   );
 }
 
-export function MetaRow({ item, showEpisode = true, style }: { item: Item; showEpisode?: boolean; style?: StyleProp<ViewStyle> }) {
+/** Title page: picture and sound quality, then the spoken languages (4K · HDR10 · Atmos · 5.1 · Malayalam · Tamil) */
+export function QualityChips({ item }: { item: Item }) {
+  const P = usePalette();
+  const quality = qualityBadges(item);
+  const langs = audioLanguages(item);
+  if (!quality.length && !langs.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: dp(6), rowGap: dp(6) }}>
+      {quality.map(b => <GlassChip key={'q' + b} text={b} accent={P.accent} />)}
+      {langs.slice(0, 6).map(l => (
+        <View key={'l' + l} style={{ borderRadius: dp(8), borderWidth: dp(1), borderColor: '#FFFFFF38', paddingHorizontal: dp(9), paddingVertical: dp(5) }}>
+          <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.text }]}>{l}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function MetaRow({ item, showEpisode = true, showQuality = true, style }: {
+  item: Item; showEpisode?: boolean; showQuality?: boolean; style?: StyleProp<ViewStyle>;
+}) {
   const P = usePalette();
   const parts: ReactNode[] = [];
   if (item.communityRating !== null) {
@@ -134,7 +154,7 @@ export function MetaRow({ item, showEpisode = true, style }: { item: Item; showE
     parts.push(<Text key="t" style={[NovaType.Label, { color: P.textDim }]}>{formatRuntime(runtimeMinutes(item))}</Text>);
   }
   if (item.officialRating) parts.push(<GlassChip key="o" text={item.officialRating} />);
-  qualityBadges(item).forEach(b => parts.push(<GlassChip key={'q' + b} text={b} accent={P.accent} />));
+  if (showQuality) qualityBadges(item).forEach(b => parts.push(<GlassChip key={'q' + b} text={b} accent={P.accent} />));
   return (
     <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: dp(12), rowGap: dp(8) }, style]}>
       {parts}
@@ -221,7 +241,7 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
                   experimental_backgroundImage: grad(accentDiag(P)), paddingHorizontal: dp(8), paddingVertical: dp(2),
                 }}
               >
-                <Text style={[NovaType.Label, { color: P.onFocus, fontWeight: '700' }]}>{item.unplayedCount}</Text>
+                <Text style={[NovaType.Label, { color: P.onFocus, ...W[700] }]}>{item.unplayedCount}</Text>
               </View>
             ) : null}
             {prog > 0 && !item.played ? (
@@ -271,7 +291,7 @@ export function LandscapeCard({ item, onPress, width = UiScale.landscapeWidth, s
           <NetImage uri={api.landscape(item, 640)} style={fill} />
           <View style={[fill, { experimental_backgroundImage: grad(`linear-gradient(to bottom, transparent 35%, ${alpha(P.bgDeep, 0.9)} 100%)`) }]} />
           <View style={{ position: 'absolute', left: dp(12), right: dp(12), bottom: dp(12) }}>
-            <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(15), fontWeight: '600', color: P.text }]}>
+            <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(15), ...W[600], color: P.text }]}>
               {isEpisode(item) ? item.seriesName ?? item.name : item.name}
             </Text>
             {sub ? <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textDim }]}>{sub}</Text> : null}

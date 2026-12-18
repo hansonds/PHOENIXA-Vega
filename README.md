@@ -21,6 +21,7 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 - **Sign in** with your server address and username/password, or **Quick Connect** (no typing on the remote).
 - **Profiles**: sign in several people on one TV. PHOENIXA asks **"Who's watching?"** when it starts (with one profile it opens straight to Home). Switch any time from **Profile → Settings**, add or remove people under **Manage profiles**.
 - **Top bar** that never moves: **Home · Library · Search · Add · Profile**, with the clock on the right. **Library** shows every library and Favorites on one page.
+- **Outfit font** everywhere, like Android PHOENIXA 2.3 (Malayalam and other alphabets use the TV's own font). Outfit is under the SIL Open Font License (assets/fonts/OFL.txt).
 - **Glass highlight**: the highlighted card lifts up with a soft frosted sheen, a thin bright edge and a light glare sweeping across.
 - **Home**: featured carousel with title logos and badges (the text sits on a dark glass panel so it stays readable on bright pictures), Continue Watching, Next Up, Recently Added for each library, My Favorites. Grey placeholder cards while pages load.
 - **Library grids** (Recently Added, A–Z, Top Rated, Release Year, Random), **Favorites** with filters, **Search**. Right at the end of a row continues on the next row.
@@ -33,7 +34,9 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 - **Quick options**: press **Menu** in the player for subtitles, audio, speed, screen size, next episode, Watch together and info.
 - **Search & Add** for servers with the [Torvia](https://github.com/hansonds/Torvia-Jellyfin) plugin: search, filter releases, add to TorBox, My adds. An add is sent only once (never twice by a retry or a double press).
 - **Voice search inside PHOENIXA**: while PHOENIXA is open, "Alexa, search for …" (or "play …") opens PHOENIXA's own Search with those words (through Fire TV's Content Launcher). The **Voice** button on Search opens the keyboard ready for its voice input (Vega gives apps speech-to-text only through the keyboard), and a remote search / voice key opens Search from anywhere, also from the player (the video pauses behind it).
-- **Fresh watched ticks everywhere** after watching: Home rows, favourites, library posters and series episodes.
+- **Fresh watched ticks everywhere** after watching: Home rows, favourites, library posters and series episodes; a library also shows titles added while you were away.
+- **Title page**: quality chips with the spoken languages (4K · HDR10 · Atmos · Malayalam · Tamil). **Actor page**: Movies / Shows / Years numbers and a small arrow for the whole biography.
+- **Settings**: server admins see the Torvia plugin card (what it adds with a QR code to get it, or that it's active).
 - **Dashboard for server admins** (Settings → Dashboard): who's watching now with live progress, recent activity, signed-in devices (rename or sign out), scan all libraries, restart or shut down the server, and for Torvia servers: sync with TorBox, update Torvia and send a message to everyone.
 - **Watching a finished title again** takes off its watched tick, so the new progress is saved and it shows under Continue Watching.
 - **11 colour themes**, card size, streaming quality, auto-play and carousel settings, **About** page. The last crash report is shown only to server admins.

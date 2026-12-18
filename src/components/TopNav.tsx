@@ -5,7 +5,7 @@ import { prefs } from '../data/prefs';
 import { Screen, nav, useNav } from '../nav/navigator';
 import { SyncPlayButton } from '../syncplay/SyncPlayUi';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, accentDiag, alpha, usePalette, grad } from '../theme/theme';
+import { Fixed, NovaType, accentDiag, alpha, usePalette, grad, W } from '../theme/theme';
 import { FocusSurface } from './FocusSurface';
 import { Icon, IconName } from './Icon';
 import { clockText } from './Widgets';
@@ -31,6 +31,8 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
     return v;
   });
   const P = usePalette();
+  // Which pill has the remote's highlight (-1: none): the current page's glass steps aside meanwhile
+  const [focusIndex, setFocusIndex] = useState(-1);
   const k = selected.kind;
   const inLibrary = k === 'Libraries' || k === 'Lib' || k === 'Favorites';
   const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About' || k === 'Dashboard';
@@ -72,15 +74,20 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
           borderColor: Fixed.stroke,
         }}
       >
-        {items.map(it => (
+        {items.map((it, i) => (
           <NavPill
             key={it.text}
             text={it.text}
             icon={it.icon}
             avatar={!!it.avatar}
             selected={it.sel}
+            showSelected={focusIndex < 0 || focusIndex === i}
             preferred={focusSelected && it.sel}
-            onFocused={onFocusInside}
+            onFocused={() => {
+              setFocusIndex(i);
+              onFocusInside?.();
+            }}
+            onBlurred={() => setFocusIndex(f => (f === i ? -1 : f))}
             onPress={it.go}
           />
         ))}
@@ -122,34 +129,46 @@ function Avatar({ size }: { size: number }) {
   );
 }
 
-function NavPill({ text, icon, avatar, selected, preferred, onPress, onFocused }: {
-  text: string; icon: IconName | null; avatar: boolean; selected: boolean; preferred: boolean; onPress: () => void; onFocused?: () => void;
+function NavPill({ text, icon, avatar, selected, showSelected, preferred, onPress, onFocused, onBlurred }: {
+  text: string; icon: IconName | null; avatar: boolean; selected: boolean; showSelected: boolean; preferred: boolean;
+  onPress: () => void; onFocused?: () => void; onBlurred?: () => void;
 }) {
   const P = usePalette();
+  // Same as Android: the highlight is frosted glass (bright when the remote is on it); the current page
+  // rests on a softer tinted glass, which steps aside while you move through the bar
   return (
-    <FocusSurface onPress={onPress} radius={20} focusedScale={1.04} borderWidth={0} glow={false} decorate={false}
-      style={{ height: dp(40) }} hasTVPreferredFocus={preferred} onFocused={onFocused}>
+    <FocusSurface onPress={onPress} radius={22} focusedScale={1.06} borderWidth={0} glow={false} decorate={false}
+      style={{ height: dp(40) }} hasTVPreferredFocus={preferred} onFocused={onFocused} onBlurred={onBlurred}>
       {focused => {
-        const tint = focused ? P.onFocus : selected ? P.text : P.textDim;
+        const tint = focused ? '#FFFFFF' : selected ? P.text : P.textDim;
+        const glass = focused || (selected && showSelected);
         return (
           <View
             style={{
               height: dp(40),
-              borderRadius: dp(20),
+              borderRadius: dp(22),
               overflow: 'hidden',
               paddingHorizontal: dp(16),
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: focused ? P.focus : undefined,
-              experimental_backgroundImage:grad(
-                !focused && selected ? `linear-gradient(to bottom, ${alpha(P.accent, 0.25)} 0%, ${alpha(P.accent2, 0.2)} 100%)` : undefined),
+              borderWidth: glass ? dp(1) : 0,
+              borderTopColor: focused ? 'rgba(255,255,255,0.70)' : 'rgba(255,255,255,0.15)',
+              borderLeftColor: focused ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.10)',
+              borderRightColor: focused ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.10)',
+              borderBottomColor: focused ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.05)',
+              experimental_backgroundImage: grad(
+                focused
+                  ? 'linear-gradient(to bottom, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.10) 100%)'
+                  : glass
+                    ? `linear-gradient(to bottom, ${alpha(P.accent, 0.22)} 0%, ${alpha(P.accent2, 0.18)} 100%)`
+                    : undefined),
             }}
           >
-            {avatar ? <Avatar size={24} /> : icon ? <Icon name={icon} size={19} color={tint} /> : null}
+            {avatar ? <Avatar size={26} /> : icon ? <Icon name={icon} size={20} color={tint} /> : null}
             <Text
               numberOfLines={1}
-              style={[NovaType.Button, { color: tint, marginLeft: dp(8), lineHeight: dp(22), includeFontPadding: false, fontWeight: focused || selected ? '600' : '400' }]}
+              style={[NovaType.Button, { color: tint, marginLeft: dp(8), lineHeight: dp(22), includeFontPadding: false, ...(focused || selected ? W[600] : W[400]) }]}
             >
               {text}
             </Text>
@@ -168,7 +187,7 @@ export function Clock({ big = false }: { big?: boolean }) {
     return () => clearInterval(t);
   }, []);
   return (
-    <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(big ? 17 : 13), fontWeight: '500', letterSpacing: sp(0.5), color: P.textDim }]}>
+    <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(big ? 17 : 13), ...W[500], letterSpacing: sp(0.5), color: P.textDim }]}>
       {clockText(now)}
     </Text>
   );

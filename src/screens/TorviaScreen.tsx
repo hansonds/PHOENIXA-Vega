@@ -13,7 +13,7 @@ import { PageHeader, SortChip } from '../components/PageHeader';
 import { TopNav } from '../components/TopNav';
 import { CenterMessage, GlassChip, NovaButton, NovaLoader, SectionTitle } from '../components/Widgets';
 import { SCREEN_W, dp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, W } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 /** Keeps the last search while you open a title and come back */
@@ -50,7 +50,9 @@ export function TorviaScreen({ active }: { active: boolean }) {
 }
 
 function SearchTab() {
+  const P = usePalette();
   const [query, setQuery] = useState(memory.query);
+  const [voiceHint, setVoiceHint] = useState(false);
   const [results, setResults] = useState<TorviaTitle[]>(memory.results);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,17 +107,38 @@ function SearchTab() {
 
   return (
     <View style={{ flex: 1 }}>
-      <NovaTextField
-        ref={fieldRef}
-        value={query}
-        onChangeText={setQuery}
-        label=""
-        placeholder="Movie or show name, TMDB or IMDb link…"
-        icon="search"
-        returnKeyType="search"
-        onSubmit={() => setRuns(r => r + 1)}
-        style={{ marginHorizontal: dp(SIDE), width: dp(620) }}
-      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: dp(SIDE) }}>
+        <NovaTextField
+          ref={fieldRef}
+          value={query}
+          onChangeText={v => {
+            setQuery(v);
+            setVoiceHint(false);
+          }}
+          label=""
+          placeholder="Movie or show name, TMDB or IMDb link…"
+          icon="search"
+          returnKeyType="search"
+          onSubmit={() => setRuns(r => r + 1)}
+          style={{ width: dp(620) }}
+        />
+        <View style={{ width: dp(12) }} />
+        {/* Say the name instead of typing it (Vega speaks through its keyboard) */}
+        <NovaButton
+          text="Voice"
+          icon="mic"
+          primary={voiceHint}
+          onPress={() => {
+            setVoiceHint(true);
+            fieldRef.current?.edit();
+          }}
+        />
+      </View>
+      {voiceHint ? (
+        <Text style={[NovaType.Label, { color: P.textDim, marginHorizontal: dp(SIDE), marginTop: dp(8) }]}>
+          🎤 Use the keyboard's voice input and say a movie or show
+        </Text>
+      ) : null}
       {loading && results.length === 0 ? (
         <NovaLoader />
       ) : error ? (
@@ -597,7 +620,7 @@ function FilterChip({ text, count, selected, outlined = false, onPress }: {
               backgroundColor: focused ? P.focus : selected ? alpha(P.accent, 0.22) : outlined ? 'transparent' : Fixed.white8,
             }}
           >
-            <Text numberOfLines={1} style={[NovaType.Label, { fontWeight: '600', color: main }]}>{text}</Text>
+            <Text numberOfLines={1} style={[NovaType.Label, { ...W[600], color: main }]}>{text}</Text>
             {count !== undefined ? (
               <Text style={[NovaType.Caption, { marginLeft: dp(6), color: focused ? alpha(P.onFocus, 0.7) : P.textFaint }]}>{count}</Text>
             ) : null}
@@ -644,7 +667,7 @@ function ReleaseRow({ r, best, onPress }: { r: TorviaRelease; best: boolean; onP
           </View>
           <View style={{ width: dp(12) }} />
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[NovaType.Section, { fontWeight: '700', color: P.text }]}>
+            <Text style={[NovaType.Section, { ...W[700], color: P.text }]}>
               {r.isSeasonPack && r.playsLabel.trim() ? `Episode ${r.size}` : r.size}
             </Text>
             {r.packSize.trim() ? <Text style={[NovaType.Label, { color: P.textFaint }]}>pack {r.packSize}</Text> : null}

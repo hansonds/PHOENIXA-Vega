@@ -18,7 +18,7 @@ import { SubtitleSearch } from '../components/SubtitleSearch';
 import { SyncPlayButton } from '../syncplay/SyncPlayUi';
 import { useSyncPlay } from '../syncplay/syncplay';
 import {
-  CardRow, CenterMessage, GlassChip, LandscapeCard, MetaRow, NovaButton, NovaLoader, PersonCard, PosterCard,
+  CardRow, CenterMessage, GlassChip, LandscapeCard, MetaRow, QualityChips, NovaButton, NovaLoader, PersonCard, PosterCard,
   ProgressBar, SectionTitle, clockText, formatRuntime,
 } from '../components/Widgets';
 import { SCREEN_H, dp, sp } from '../theme/scale';
@@ -161,7 +161,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
     <View style={{ flex: 1 }}>
       <BackdropLayer uri={api.backdrop(it) ?? api.landscape(it, 1280)} kenBurns dim={0} />
       <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: dp(80) }} showsVerticalScrollIndicator={false}>
-        <View style={{ height: headerH, justifyContent: 'flex-end' }}>
+        <View style={{ minHeight: headerH, justifyContent: 'flex-end' }}>
           <View style={{ paddingHorizontal: dp(SIDE), paddingBottom: dp(24), maxWidth: dp(720 + SIDE) }}>
             {isEpisode(it) && it.seriesName ? (
               <>
@@ -169,7 +169,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
                 <View style={{ height: dp(10) }} />
               </>
             ) : null}
-            <TitleOrLogo item={it} maxLogoH={130} maxLogoW={480} big />
+            <TitleOrLogo item={it} maxLogoH={110} maxLogoW={420} big />
             {isEpisode(it) ? (
               <>
                 <View style={{ height: dp(8) }} />
@@ -177,7 +177,9 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
               </>
             ) : null}
             <View style={{ height: dp(16) }} />
-            <MetaRow item={it} showEpisode={false} />
+            <MetaRow item={it} showEpisode={false} showQuality={false} />
+            <View style={{ height: dp(10) }} />
+            <QualityChips item={it} />
             {it.genres.length ? (
               <View style={{ flexDirection: 'row', columnGap: dp(8), marginTop: dp(12) }}>
                 {it.genres.slice(0, 5).map(g => <GlassChip key={g} text={g} />)}
@@ -186,7 +188,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
             {it.taglines[0] ? (
               <Text style={[NovaType.Body, { fontSize: sp(16), color: P.text, marginTop: dp(14) }]}>“{it.taglines[0]}”</Text>
             ) : null}
-            <Text numberOfLines={4} style={[NovaType.Body, { color: P.textDim, marginTop: dp(12) }]}>{it.overview}</Text>
+            <Text numberOfLines={3} style={[NovaType.Body, { color: P.textDim, marginTop: dp(12) }]}>{it.overview}</Text>
             {credits.length ? (
               <Text style={[NovaType.Label, { color: P.textFaint, marginTop: dp(12) }]}>{credits.join('   ·   ')}</Text>
             ) : null}
@@ -200,6 +202,10 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
               onPlay={onPlay}
               onChanged={setItem}
               onRefresh={load}
+              // Watched pressed on a series: show it on the episodes at once, then reload from the server
+              onPlayedSet={v => {
+                if (isSeries(it)) setEpisodes(eps => eps.map(e => ({ ...e, played: v, playbackPositionTicks: 0, playedPercentage: null })));
+              }}
             />
 
             {isMovieLike && src ? (
@@ -452,8 +458,9 @@ function SelectorChip({ caption, value, onPress, ref }: { caption: string; value
   );
 }
 
-function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onRefresh, onFocusRow }: {
+function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onRefresh, onPlayedSet, onFocusRow }: {
   item: Item;
+  onPlayedSet: (played: boolean) => void;
   /** Loads the page again (a whole series marked watched: its episodes and Next Up change too) */
   onRefresh: () => void;
   nextUp: Item | null;
@@ -485,6 +492,7 @@ function ActionRow({ item, nextUp, playRef, onPlay, onChanged, onRefresh, onFocu
         onPress={() => {
           const v = !item.played;
           onChanged({ ...item, played: v, playbackPositionTicks: v ? 0 : item.playbackPositionTicks, playedPercentage: null });
+          onPlayedSet(v);
           api.setPlayed(item.id, v)
             .then(() => {
               if (isSeries(item)) onRefresh();

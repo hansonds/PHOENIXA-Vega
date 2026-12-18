@@ -5,13 +5,14 @@ import { admin } from '../data/admin';
 import { api } from '../data/jellyfin';
 import { nav } from '../nav/navigator';
 import { PLAYER_TEST_ID } from '../player/PlayerScreen';
+import { Icon } from '../components/Icon';
 import { FocusSurface } from '../components/FocusSurface';
 import { OptionSheet } from '../components/OptionSheet';
 import { requestFocus } from '../components/focus';
 import { TopNav } from '../components/TopNav';
 import { NovaButton } from '../components/Widgets';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, THEMES, ThemeStore, accentDiag, alpha, usePalette, grad } from '../theme/theme';
+import { Fixed, NovaType, THEMES, ThemeStore, accentDiag, alpha, usePalette, grad, W } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 
 export const APP_VERSION: string = require('../../package.json').version ?? '1.0.0';
@@ -36,6 +37,15 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
   });
   // Server admins: who's watching, devices, library scan, restart, Torvia
   const [isAdmin, setIsAdmin] = useState(prefs.lastAdmin);
+  const [torviaVer, setTorviaVer] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isAdmin || !active) return;
+    let live = true;
+    admin.torviaVersion().then(v => live && setTorviaVer(v));
+    return () => {
+      live = false;
+    };
+  }, [isAdmin, active]);
   const themeRowRef = useRef<any>(null);
   const themesWasOpen = useRef(false);
 
@@ -135,6 +145,14 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
             }}
           />
 
+          {/* Server admins only: the Torvia server plugin (what it adds and where to get it, or that it's active) */}
+          {isAdmin && torviaVer !== null ? (
+            <>
+              <SectionLabel text="Server plugin" />
+              <TorviaCard installed={torviaVer || null} />
+            </>
+          ) : null}
+
           {/* About: always reachable with the remote */}
           <SectionLabel text="About" />
           <SettingRow
@@ -187,6 +205,71 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
         />
       ) : null}
     </View>
+  );
+}
+
+const QR_TORVIA = require('../../assets/image/qr_torvia.png');
+
+/**
+ * Admins: the Torvia plugin for their Jellyfin server. [installed] = its version when the server has
+ * it (a slim "active" card), null = not installed (what it unlocks, and the QR code to get it).
+ */
+function TorviaCard({ installed }: { installed: string | null }) {
+  const P = usePalette();
+  const accent = P.accent;
+  return (
+    <FocusSurface onPress={() => {}} radius={20} focusedScale={1.02}>
+      {focused => (
+        <View
+          style={{
+            paddingHorizontal: dp(18), paddingVertical: dp(16), borderRadius: dp(20), borderWidth: dp(1), borderColor: alpha(accent, 0.4),
+            experimental_backgroundImage: grad(`linear-gradient(135deg, ${alpha(accent, focused ? 0.3 : 0.18)} 0%, #FFFFFF10 50%, ${alpha(Fixed.gold, 0.1)} 100%)`),
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ width: dp(46), height: dp(46), borderRadius: dp(14), backgroundColor: alpha(accent, 0.22), alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={installed ? 'check_circle_outline' : 'extension'} size={26} color={accent} />
+            </View>
+            <View style={{ width: dp(14) }} />
+            <View style={{ flex: 1 }}>
+              <Text style={[NovaType.Section, { color: P.text }]}>{installed ? 'Torvia is active' : 'Unlock the full power of PHOENIXA'}</Text>
+              <Text style={[NovaType.Label, { color: P.textDim }]}>
+                {installed ? `Torvia server plugin · version ${installed}` : 'with the free Torvia plugin for your Jellyfin server'}
+              </Text>
+            </View>
+          </View>
+          {!installed ? (
+            <View style={{ marginTop: dp(12), marginBottom: dp(14) }}>
+              {[
+                'Search for movies and shows and add them to your server, right from the app',
+                'Your TorBox cloud library in Jellyfin, ready to play in seconds',
+                'Send notifications to everyone on your server',
+                'Open source, made for PHOENIXA',
+              ].map(line => (
+                <View key={line} style={{ flexDirection: 'row', paddingVertical: dp(3) }}>
+                  <Text style={[NovaType.Label, { color: accent }]}>✦</Text>
+                  <View style={{ width: dp(10) }} />
+                  <Text style={[NovaType.Label, { color: P.text, flex: 1 }]}>{line}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={{ height: dp(10) }} />
+          )}
+          {/* The link and a QR code to scan with a phone */}
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[NovaType.Label, { color: P.textDim }]}>{installed ? 'Plugin page' : 'Scan the code with your phone to get it'}</Text>
+              <Text numberOfLines={2} style={[NovaType.Label, { color: P.textFaint }]}>github.com/hansonds/Torvia-Jellyfin</Text>
+            </View>
+            <View style={{ width: dp(12) }} />
+            <View style={{ width: dp(installed ? 76 : 108), height: dp(installed ? 76 : 108), borderRadius: dp(12), backgroundColor: '#FFFFFF', padding: dp(5) }}>
+              <Image source={QR_TORVIA} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+            </View>
+          </View>
+        </View>
+      )}
+    </FocusSurface>
   );
 }
 
@@ -274,7 +357,7 @@ export function AboutScreen() {
       <View style={{ flex: 1, alignItems: 'flex-start' }}>
         <Image source={LOGO} style={{ width: dp(230), height: dp(230) }} resizeMode="contain" />
         <View style={{ height: dp(12) }} />
-        <Text style={[NovaType.Section, { fontWeight: '400', color: P.textDim }]}>Your cinema, reimagined.</Text>
+        <Text style={[NovaType.Section, { ...W[400], color: P.textDim }]}>Your cinema, reimagined.</Text>
       </View>
       <View
         style={{

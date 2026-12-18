@@ -2,13 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable, TVFocusGuideView, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api } from '../data/jellyfin';
-import { Item } from '../data/models';
+import { Item, isSeries } from '../data/models';
+import { FocusSurface } from '../components/FocusSurface';
+import { Icon } from '../components/Icon';
 import { useBack } from '../nav/back';
 import { nav } from '../nav/navigator';
 import { requestFocus } from '../components/focus';
 import { NetImage } from '../components/NetImage';
 import { PosterGrid } from '../components/PosterGrid';
-import { CenterMessage, GlassChip, NovaButton, NovaLoader, SectionTitle } from '../components/Widgets';
+import { CenterMessage, GlassChip, NovaLoader, SectionTitle } from '../components/Widgets';
 import { SCREEN_W, dp, sp } from '../theme/scale';
 import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
 
@@ -69,6 +71,11 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
   const birth = parseDate(p?.premiereDate ?? null);
   const death = parseDate(p?.endDate ?? null);
   const bio = p?.overview?.trim() ? p.overview : null;
+  const nShows = works.filter(isSeries).length;
+  const nMovies = works.length - nShows;
+  const years = works.map(w => w.year).filter((y): y is number => !!y && y > 1880);
+  const span = years.length === 0 ? null
+    : Math.min(...years) === Math.max(...years) ? `${years[0]}` : `${Math.min(...years)}–${Math.max(...years)}`;
 
   return (
     <View style={{ flex: 1 }}>
@@ -97,12 +104,21 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
           {p?.locations[0] ? (
             <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim, marginBottom: dp(10) }]}>Born in {p.locations[0]}</Text>
           ) : null}
+          <Stats nMovies={nMovies} nShows={nShows} span={span} />
+          <View style={{ height: dp(14) }} />
           <Text numberOfLines={6} style={[NovaType.Label, { fontSize: sp(13), lineHeight: sp(19), color: P.textDim }]}>
             {bio ?? 'No biography available.'}
           </Text>
           {bio && bio.length > 260 ? (
-            <View style={{ flexDirection: 'row', marginTop: dp(12) }}>
-              <NovaButton ref={readMoreRef} text="Read more" icon="menu_book" onPress={() => setShowBio(true)} />
+            // A small round arrow (not a big button): opens the whole biography
+            <View style={{ flexDirection: 'row', marginTop: dp(10) }}>
+              <FocusSurface ref={readMoreRef} onPress={() => setShowBio(true)} radius={18} focusedScale={1.12}>
+                {focused => (
+                  <View style={{ width: dp(36), height: dp(36), alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? P.focus : '#FFFFFF1F' }}>
+                    <Icon name="keyboard_arrow_down" size={24} color={focused ? P.onFocus : P.text} />
+                  </View>
+                )}
+              </FocusSurface>
             </View>
           ) : null}
         </View>
@@ -129,6 +145,31 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
         </View>
       </View>
       {showBio && active ? <BioOverlay name={p?.name ?? name} bio={p?.overview ?? ''} onClose={() => setShowBio(false)} /> : null}
+    </View>
+  );
+}
+
+/** Movies · Shows · Years active, as three small numbers */
+function Stats({ nMovies, nShows, span }: { nMovies: number; nShows: number; span: string | null }) {
+  const P = usePalette();
+  const cells: Array<[string, string]> = [];
+  if (nMovies > 0) cells.push([`${nMovies}`, nMovies === 1 ? 'Movie' : 'Movies']);
+  if (nShows > 0) cells.push([`${nShows}`, nShows === 1 ? 'Show' : 'Shows']);
+  if (span) cells.push([span, 'Years']);
+  if (!cells.length) return null;
+  return (
+    <View
+      style={{
+        flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', columnGap: dp(18), borderRadius: dp(16),
+        backgroundColor: '#FFFFFF14', borderWidth: dp(1), borderColor: Fixed.stroke, paddingVertical: dp(10), paddingHorizontal: dp(6),
+      }}
+    >
+      {cells.map(([v, l]) => (
+        <View key={l} style={{ alignItems: 'center', paddingHorizontal: dp(8) }}>
+          <Text numberOfLines={1} style={[NovaType.Title, { fontSize: sp(18), color: P.text }]}>{v}</Text>
+          <Text numberOfLines={1} style={[NovaType.Caption, { fontSize: sp(10), color: P.textFaint }]}>{l.toUpperCase()}</Text>
+        </View>
+      ))}
     </View>
   );
 }

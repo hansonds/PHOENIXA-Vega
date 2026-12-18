@@ -195,6 +195,21 @@ export function progress(i: Item): number {
   return 0;
 }
 
+/** Spoken languages of this title, by name (Malayalam, Tamil…), as Android's audioLanguages */
+export function audioLanguages(i: Item): string[] {
+  // (lang.ts imports this file, so it's loaded only when needed)
+  const { Lang } = require('./lang');
+  const out: string[] = [];
+  for (const s of i.streams) {
+    if (s.type !== 'Audio') continue;
+    const code = s.language?.trim();
+    if (!code || code.toLowerCase() === 'und') continue;
+    const n: string = Lang.name(code) ?? code.toUpperCase();
+    if (!out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
 export function qualityBadges(i: Item): string[] {
   const v = i.streams.find(s => s.type === 'Video');
   if (!v) return [];

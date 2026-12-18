@@ -29,21 +29,49 @@ export function LibraryScreen({ lib, active = true }: { lib: Library; active?: b
   /** How many the server has sent so far (the next page starts here, even if some were repeats) */
   const offsetRef = useRef(0);
 
-  // Coming back to this page (from a title or the player): fresh watched ticks and progress, same place
+  // Coming back to this page (from a title or the player): titles added or removed since are loaded
+  // (at the same place); otherwise only fresh watched ticks and progress, quietly
   const wasActive = useRef(active);
   useEffect(() => {
     const back = active && !wasActive.current;
     wasActive.current = active;
     if (!back || itemsRef.current.length === 0) return;
     const g = gen.current;
-    api.itemsByIds(itemsRef.current.map(x => x.id).slice(0, 400))
-      .then(list => {
+    (async () => {
+      try {
+        const s = SORTS[sortIdx];
+        const [, nowTotal] = await api.libraryItems(lib, s.by, s.order, 0, 1);
+        if (g !== gen.current) return;
+        if (nowTotal !== totalRef.current && s.by !== 'Random') {
+          // Load again up to as many as were shown, then put them in place (the grid keeps its spot)
+          const want = Math.max(60, itemsRef.current.length);
+          const fresh: Item[] = [];
+          let start = 0;
+          while (fresh.length < want) {
+            const [page] = await api.libraryItems(lib, s.by, s.order, start, 60);
+            if (g !== gen.current) return;
+            if (!page.length) break;
+            start += page.length;
+            const seen = new Set(fresh.map(x => x.id));
+            fresh.push(...page.filter(x => !seen.has(x.id)));
+          }
+          offsetRef.current = start;
+          totalRef.current = nowTotal;
+          itemsRef.current = fresh;
+          setItems(fresh);
+          setTotal(nowTotal);
+          return;
+        }
+        const list = await api.itemsByIds(itemsRef.current.map(x => x.id).slice(0, 400));
         if (g !== gen.current) return;
         const fresh = new Map(list.map(x => [x.id, x] as const));
         itemsRef.current = itemsRef.current.map(x => fresh.get(x.id) ?? x);
         setItems(itemsRef.current);
-      })
-      .catch(() => {});
+      } catch {
+        // keep what's shown
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
   const gen = useRef(0);
 
