@@ -15,6 +15,7 @@ import { NetImage } from '../components/NetImage';
 import { TitleOrLogo } from '../components/TitleOrLogo';
 import { NovaButton, NovaLoader, clockText, formatTime } from '../components/Widgets';
 import { SidePanel } from '../components/OptionSheet';
+import { PauseScreensaver } from './PauseScreensaver';
 import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
 import { isDts, isUnplayableAudio } from './deviceProfile';
@@ -192,6 +193,10 @@ function PlayerSession({
   const [seekFlash, setSeekFlash] = useState(0);
   const [scrub, setScrub] = useState<number | null>(null); // ms, while holding ◀ ▶ on the seek bar
   const lastInput = useRef(Date.now());
+  // TV screensaver after a minute paused (any remote button restarts the minute)
+  const [saver, setSaver] = useState(false);
+  const saverRef = useRef(false);
+  saverRef.current = saver;
   const [inputTick, setInputTick] = useState(0);
 
   const rootRef = useRef<any>(null);
@@ -637,6 +642,20 @@ function PlayerSession({
   }, [item, report]);
 
   // ---------- controls ----------
+  // Paused for a minute (video ready, no error, no menu open): the screensaver starts
+  useEffect(() => {
+    if (saver || playing || buffering || error || !active || panel || syncSheet || duration <= 0) return;
+    const t = setTimeout(() => {
+      if (!video.current?.paused) return;
+      setSaver(true);
+    }, 60000);
+    return () => clearTimeout(t);
+  }, [saver, playing, buffering, error, active, panel, syncSheet, duration, inputTick]);
+  // The video started again (another remote, Watch together): the screensaver closes
+  useEffect(() => {
+    if (playing) setSaver(false);
+  }, [playing]);
+
   // Another page opened over the player (voice search): the video pauses behind it, like Android
   useEffect(() => {
     if (active || !wantPlay.current) return;
@@ -779,6 +798,12 @@ function PlayerSession({
   syncSheetRef.current = syncSheet;
   useTVEventHandler((e: HWEvent) => {
     if (!active || syncSheetRef.current) return;
+    // Screensaver showing: any button just closes it (on release), back to the paused video.
+    // The press itself does nothing else, so OK doesn't also start the film.
+    if (saverRef.current) {
+      if (e.eventKeyAction === 1) setSaver(false);
+      return;
+    }
     lastInput.current = Date.now();
     setInputTick(x => x + 1);
     if (e.eventKeyAction !== 0) return;
@@ -1047,6 +1072,8 @@ function PlayerSession({
           )}
         </View>
       ) : null}
+
+      {saver && active && !error ? <PauseScreensaver onClose={() => setSaver(false)} /> : null}
 
       {error ? (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>

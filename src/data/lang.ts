@@ -56,10 +56,24 @@ function codecName(codec: string): string {
   }
 }
 
+// Track names that are really a website or release-group ad ("www.1TamilMV.de", "[t.me/…]"), as Android 2.4.0
+const JUNK_TITLE = new RegExp(
+  '(www\\.|https?://|t\\.me/|telegram|@|\\.(com|net|org|in|de|me|to|cc|tv|xyz|io|co|uk|li|pw|lol|mx|ws|bz|ag|nz|sx|vip|cloud|site|club|link|one|top)\\b|' +
+    'tamilmv|tamilblasters|tamilrockers|tamilyogi|isaimini|moviesda|filmyzilla|hdhub|vegamovies|katmovie|rarbg|yts|psarips|pahe|mkvcinemas)',
+  'i',
+);
+
+/** A track name that is a website / release-group ad */
+function isJunkTitle(t: string): boolean {
+  return JUNK_TITLE.test(t);
+}
+
 /** Title + detail line for a Jellyfin audio/subtitle stream, e.g. "Tamil" / "AC3 · 5.1 · Default" */
 function label(s: MediaStreamInfo): [string, string] {
   const lang = name(s.language);
-  const title = s.title?.trim() || null;
+  // An ad as the track name is left out: the language, codec and channels are shown instead
+  const raw = s.title?.trim() || null;
+  const title = raw && !isJunkTitle(raw) ? raw : null;
   let main: string;
   if (title && lang && !title.toLowerCase().includes(lang.toLowerCase())) main = `${lang} · ${title}`;
   else if (title) main = title;
@@ -120,4 +134,4 @@ function pickSubtitle(streams: MediaStreamInfo[], serverDefault: number | null, 
   return (match.find(s => !s.isForced) ?? match[0])?.index ?? serverDefault ?? -1;
 }
 
-export const Lang = { name, same, label, rememberAudio, rememberSubtitle, pickAudio, pickSubtitle };
+export const Lang = { name, same, label, isJunkTitle, rememberAudio, rememberSubtitle, pickAudio, pickSubtitle };

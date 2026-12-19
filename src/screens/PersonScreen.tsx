@@ -10,7 +10,7 @@ import { NetImage } from '../components/NetImage';
 import { PosterGrid } from '../components/PosterGrid';
 import { CenterMessage, GlassChip, NovaLoader, SectionTitle } from '../components/Widgets';
 import { SCREEN_W, dp, sp } from '../theme/scale';
-import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
+import { Fixed, NovaType, usePalette } from '../theme/theme';
 
 function parseDate(s: string | null): Date | null {
   if (!s || s.length < 10) return null;

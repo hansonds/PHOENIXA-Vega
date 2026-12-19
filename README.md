@@ -37,6 +37,8 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 - **Fresh watched ticks everywhere** after watching: Home rows, favourites, library posters and series episodes; a library also shows titles added while you were away.
 - **Title page**: quality chips with the spoken languages (4K · HDR10 · Atmos · Malayalam · Tamil). **Story and biography on dark glass cards** (TV look of Android 2.3.7): a long one makes the card selectable and OK opens it all. **Actor page**: compact top (photo beside name and dates) and Movies / Shows / Years numbers.
 - **Settings**: server admins see the Torvia plugin card (what it adds with a QR code to get it, or that it's active).
+- **Screensaver while paused**: after a minute paused, library pictures fade one into the next with the title's logo and the PHOENIXA logo; any button returns to the paused video.
+- **Clean track names**: audio / subtitle names that are website ads ("www.…", "t.me/…") are hidden; the language, codec and channels show instead.
 - **Dashboard for server admins** (Settings → Dashboard): who's watching now with live progress, recent activity, signed-in devices (rename or sign out), scan all libraries, restart or shut down the server, and for Torvia servers: sync with TorBox, update Torvia and send a message to everyone.
 - **Watching a finished title again** takes off its watched tick, so the new progress is saved and it shows under Continue Watching.
 - **11 colour themes**, card size, streaming quality, auto-play and carousel settings, **About** page. The last crash report is shown only to server admins.
