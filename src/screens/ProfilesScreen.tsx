@@ -151,7 +151,7 @@ function ProfileTile({ name, sub, size, color, image, icon, badge, current, onPr
   const P = usePalette();
   return (
     <View style={{ width: dp(size + 24), alignItems: 'center' }}>
-      <FocusSurface ref={ref} onPress={onPress} radius={size / 2} focusedScale={1.08} borderWidth={0} style={{ width: dp(size), height: dp(size) }}>
+      <FocusSurface ref={ref} onPress={onPress} radius={size / 2} focusedScale={1.1} borderWidth={0} style={{ width: dp(size), height: dp(size) }}>
         {focused => (
           <View
             style={{

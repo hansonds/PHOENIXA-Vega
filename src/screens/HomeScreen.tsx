@@ -438,7 +438,7 @@ export function HomeScreen({ active }: { active: boolean }) {
                 data={row.items}
                 keyExtractor={it => it.id}
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: dp(SIDE), paddingVertical: dp(12) }}
+                contentContainerStyle={{ paddingHorizontal: dp(SIDE), paddingVertical: dp(18) }}
                 ItemSeparatorComponent={() => <View style={{ width: dp(row.landscape ? 18 : 16) }} />}
                 initialNumToRender={8}
                 windowSize={5}

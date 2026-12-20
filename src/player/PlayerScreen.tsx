@@ -226,6 +226,7 @@ function PlayerSession({
 
   // ---------- loading ----------
   useEffect(() => {
+    const ls = listeners.current;
     disposed.current = false;
     (async () => {
       try {
@@ -356,7 +357,7 @@ function PlayerSession({
       if (v) {
         try {
           v.pause();
-          listeners.current.forEach(([t, f]) => v.removeEventListener(t, f));
+          ls.forEach(([t, f]) => v.removeEventListener(t, f));
           if (surfaceHandle.current) v.clearSurfaceHandle(surfaceHandle.current);
           if (captionHandle.current) v.clearCaptionViewHandle(captionHandle.current);
           v.deinitializeSync(1500);

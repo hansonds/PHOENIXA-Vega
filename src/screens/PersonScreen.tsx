@@ -29,7 +29,7 @@ function ageBetween(birth: Date, end: Date): number {
 }
 
 /** Actor / director page: photo, birth details, biography and everything they're in on your server. */
-export function PersonScreen({ personId, name, active }: { personId: string; name: string; active: boolean }) {
+export function PersonScreen({ personId, name }: { personId: string; name: string; active: boolean }) {
   const P = usePalette();
   const [person, setPerson] = useState<Item | null>(null);
   const [works, setWorks] = useState<Item[] | null>(null);
@@ -122,7 +122,8 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
             // The biography on a dark glass card: OK opens it right here, ▲ ▼ scroll it, OK folds it again
             <FocusSurface
               ref={readMoreRef}
-              onPress={bioSt.toggle}
+              // a short biography has nothing more to open
+              onPress={bioSt.open || bioSt.overflows || bio.length > 400 ? bioSt.toggle : undefined}
               radius={18}
               focusedScale={1.02}
               nextFocusUp={bioSt.focusProps.nextFocusUp}

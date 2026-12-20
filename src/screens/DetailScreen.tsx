@@ -96,6 +96,9 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   const headTall = useRef(0);
   const showButtons = () => scrollRef.current?.scrollTo({ y: Math.max(0, headTall.current - viewH.current), animated: true });
   const storyRef = useRef<any>(null);
+  // The story opened in place: the page scrolls just enough to show all of the opened card
+  const storyOpen = useRef(false);
+  const headInnerY = useRef(0);
   const wasActive = useRef(active);
   useEffect(() => {
     let again: ReturnType<typeof setTimeout> | null = null;
@@ -175,7 +178,10 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
         onLayout={e => (viewH.current = e.nativeEvent.layout.height)}
       >
         <View style={{ minHeight: headerH, justifyContent: 'flex-end' }} onLayout={e => (headTall.current = e.nativeEvent.layout.height)}>
-          <View style={{ paddingHorizontal: dp(SIDE), paddingBottom: dp(24), maxWidth: dp(720 + SIDE) }}>
+          <View
+            style={{ paddingHorizontal: dp(SIDE), paddingBottom: dp(24), maxWidth: dp(720 + SIDE) }}
+            onLayout={e => (headInnerY.current = e.nativeEvent.layout.y)}
+          >
             {isEpisode(it) && it.seriesName ? (
               <>
                 <Text style={[NovaType.Caption, { color: P.accent }]}>{it.seriesName.toUpperCase()}</Text>
@@ -201,8 +207,24 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
             {/* TV: tagline, story and credits on a dark glass card (readable on any picture);
                 a long story makes the card selectable and OK opens it all */}
             <View style={{ height: dp(16) }} />
-            <StoryCard item={it} credits={credits} storyRef={storyRef}
-              onFocused={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
+            <View
+              onLayout={e => {
+                const { y, height } = e.nativeEvent.layout;
+                // after the header has settled too (it grows upwards first, then down)
+                setTimeout(() => {
+                  if (!storyOpen.current) return;
+                  const over = headInnerY.current + y + height + dp(20) - viewH.current;
+                  if (over > 0) scrollRef.current?.scrollTo({ y: over, animated: true });
+                }, 0);
+              }}
+            >
+              <StoryCard item={it} credits={credits} storyRef={storyRef}
+                onFocused={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+                onOpenChange={o => {
+                  storyOpen.current = o;
+                  if (!o) scrollRef.current?.scrollTo({ y: 0, animated: true });
+                }} />
+            </View>
 
             <View style={{ height: dp(24) }} />
             <ActionRow
@@ -279,7 +301,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
               data={episodes}
               keyExtractor={e => e.id}
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: dp(SIDE), paddingVertical: dp(14) }}
+              contentContainerStyle={{ paddingHorizontal: dp(SIDE), paddingVertical: dp(18) }}
               ItemSeparatorComponent={() => <View style={{ width: dp(20) }} />}
               renderItem={({ item: e }) => (
                 <View style={{ width: dp(epW) }}>
@@ -452,8 +474,8 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
  * TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
  * selectable: OK opens it right here, ▲ ▼ scroll it, OK folds it again (Android TV 2.4.4).
  */
-function StoryCard({ item, credits, storyRef, onFocused }: {
-  item: Item; credits: string[]; storyRef: React.RefObject<any>; onFocused: () => void;
+function StoryCard({ item, credits, storyRef, onFocused, onOpenChange }: {
+  item: Item; credits: string[]; storyRef: React.RefObject<any>; onFocused: () => void; onOpenChange: (open: boolean) => void;
 }) {
   const st = useTvReadMore(item.id, storyRef);
   const overview = item.overview?.trim() ?? '';
@@ -487,7 +509,10 @@ function StoryCard({ item, credits, storyRef, onFocused }: {
   return (
     <FocusSurface
       ref={storyRef}
-      onPress={st.toggle}
+      onPress={() => {
+        onOpenChange(!st.open);
+        st.toggle();
+      }}
       radius={18}
       focusedScale={1.02}
       nextFocusUp={st.focusProps.nextFocusUp}
