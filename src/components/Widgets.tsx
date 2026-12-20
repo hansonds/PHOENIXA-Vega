@@ -407,7 +407,7 @@ export function CardRow<T>({ title, data, keyOf, gap = 18, render, style }: {
         data={data}
         keyExtractor={keyOf}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: dp(56), paddingVertical: dp(16) }}
+        contentContainerStyle={{ paddingHorizontal: dp(56), paddingVertical: dp(20) }}
         ItemSeparatorComponent={() => <View style={{ width: dp(gap) }} />}
         renderItem={({ item, index }: { item: T; index: number }) => <>{render(item, index)}</>}
       />

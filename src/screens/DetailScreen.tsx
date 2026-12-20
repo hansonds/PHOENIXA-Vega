@@ -12,7 +12,7 @@ import { effectiveAudio } from '../player/deviceProfile';
 import { BackdropLayer } from '../components/Backdrop';
 import { FocusSurface } from '../components/FocusSurface';
 import { OptionSheet } from '../components/OptionSheet';
-import { BioOverlay, ReadItAll } from '../components/BioOverlay';
+import { TvReadMoreText, useTvReadMore } from '../components/TvReadMore';
 import { requestFocus } from '../components/focus';
 import { TitleOrLogo } from '../components/TitleOrLogo';
 import { SubtitleSearch } from '../components/SubtitleSearch';
@@ -95,14 +95,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   const viewH = useRef(SCREEN_H);
   const headTall = useRef(0);
   const showButtons = () => scrollRef.current?.scrollTo({ y: Math.max(0, headTall.current - viewH.current), animated: true });
-  const [showStory, setShowStory] = useState(false);
   const storyRef = useRef<any>(null);
-  const storyWasOpen = useRef(false);
-  // The whole story closed: the remote's highlight goes back to the story card
-  useEffect(() => {
-    if (showStory) storyWasOpen.current = true;
-    else if (storyWasOpen.current) requestFocus(storyRef, 60);
-  }, [showStory]);
   const wasActive = useRef(active);
   useEffect(() => {
     let again: ReturnType<typeof setTimeout> | null = null;
@@ -208,7 +201,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
             {/* TV: tagline, story and credits on a dark glass card (readable on any picture);
                 a long story makes the card selectable and OK opens it all */}
             <View style={{ height: dp(16) }} />
-            <StoryCard item={it} credits={credits} storyRef={storyRef} onOpen={() => setShowStory(true)}
+            <StoryCard item={it} credits={credits} storyRef={storyRef}
               onFocused={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
 
             <View style={{ height: dp(24) }} />
@@ -349,7 +342,6 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       </ScrollView>
 
       {sheet && src && active ? renderSheet() : null}
-      {showStory && active ? <BioOverlay name={it.name} bio={it.overview} onClose={() => setShowStory(false)} /> : null}
 
       {notice ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: dp(40), left: 0, right: 0, alignItems: 'center' }}>
@@ -456,12 +448,17 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
  * TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
  * selectable: OK opens the whole story (same as Android TV 2.3.7).
  */
-function StoryCard({ item, credits, storyRef, onOpen, onFocused }: {
-  item: Item; credits: string[]; storyRef: React.RefObject<any>; onOpen: () => void; onFocused: () => void;
+/**
+ * TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
+ * selectable: OK opens it right here, ▲ ▼ scroll it, OK folds it again (Android TV 2.4.4).
+ */
+function StoryCard({ item, credits, storyRef, onFocused }: {
+  item: Item; credits: string[]; storyRef: React.RefObject<any>; onFocused: () => void;
 }) {
-  const [linesMore, setLinesMore] = useState(false);
+  const st = useTvReadMore(item.id, storyRef);
   const overview = item.overview?.trim() ?? '';
-  const more = !!overview && (linesMore || overview.length > 260);
+  const LONG = 260;
+  const more = !!overview && (st.overflows || st.open || overview.length > LONG);
   if (!overview && !item.taglines.length && !credits.length) return null;
   const body = (focused: boolean) => (
     <View
@@ -475,23 +472,32 @@ function StoryCard({ item, credits, storyRef, onOpen, onFocused }: {
         <Text style={[NovaType.Body, { fontSize: sp(16), color: '#FFFFFF', marginBottom: dp(8) }]}>“{item.taglines[0]}”</Text>
       ) : null}
       {overview ? (
-        <Text
-          numberOfLines={3}
-          onTextLayout={e => setLinesMore(e.nativeEvent.lines.length > 3)}
+        <TvReadMoreText
+          st={st} text={overview} lines={3} longChars={LONG} focused={focused}
+          maxOpenHeight={SCREEN_H * 0.42 / dp(1)}
           style={[NovaType.Body, { color: 'rgba(255,255,255,0.90)' }]}
-        >
-          {overview}
-        </Text>
+        />
       ) : null}
       {credits.length ? (
         <Text style={[NovaType.Label, { color: 'rgba(255,255,255,0.60)', marginTop: dp(10) }]}>{credits.join('   ·   ')}</Text>
       ) : null}
-      {more ? <ReadItAll focused={focused} /> : null}
     </View>
   );
   if (!more) return body(false);
   return (
-    <FocusSurface ref={storyRef} onPress={onOpen} onFocused={onFocused} radius={18} focusedScale={1.02}>
+    <FocusSurface
+      ref={storyRef}
+      onPress={st.toggle}
+      radius={18}
+      focusedScale={1.02}
+      nextFocusUp={st.focusProps.nextFocusUp}
+      nextFocusDown={st.focusProps.nextFocusDown}
+      onFocused={() => {
+        st.focusProps.onFocused();
+        onFocused();
+      }}
+      onBlurred={st.focusProps.onBlurred}
+    >
       {focused => body(focused)}
     </FocusSurface>
   );

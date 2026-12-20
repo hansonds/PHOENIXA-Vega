@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BioOverlay, ReadItAll } from '../components/BioOverlay';
+import { TvReadMoreText, useTvReadMore } from '../components/TvReadMore';
 import { api } from '../data/jellyfin';
 import { Item, isSeries } from '../data/models';
 import { FocusSurface } from '../components/FocusSurface';
 import { nav } from '../nav/navigator';
-import { requestFocus } from '../components/focus';
 import { NetImage } from '../components/NetImage';
 import { PosterGrid } from '../components/PosterGrid';
 import { CenterMessage, GlassChip, NovaLoader, SectionTitle } from '../components/Widgets';
-import { SCREEN_W, dp, sp } from '../theme/scale';
+import { SCREEN_H, SCREEN_W, dp, sp } from '../theme/scale';
 import { Fixed, NovaType, usePalette } from '../theme/theme';
 
 function parseDate(s: string | null): Date | null {
@@ -35,10 +34,8 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
   const [person, setPerson] = useState<Item | null>(null);
   const [works, setWorks] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showBio, setShowBio] = useState(false);
-  const [bioMore, setBioMore] = useState(false);
   const readMoreRef = useRef<any>(null);
-  const bioWasOpen = useRef(false);
+  const bioSt = useTvReadMore(personId, readMoreRef);
 
   useEffect(() => {
     let live = true;
@@ -58,10 +55,6 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
     };
   }, [personId, name]);
 
-  useEffect(() => {
-    if (showBio) bioWasOpen.current = true;
-    else if (bioWasOpen.current) requestFocus(readMoreRef, 60);
-  }, [showBio]);
 
   if (works === null) return <NovaLoader />;
   if (error && works.length === 0) return <CenterMessage title={`Couldn't load ${name}`} subtitle={error} />;
@@ -82,43 +75,61 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
       <View style={{ flex: 1, flexDirection: 'row', paddingLeft: dp(46), paddingTop: dp(30) }}>
         {/* TV: a compact top (photo beside name, dates and place) so the biography gets the room */}
         <ScrollView style={{ width: dp(390) }} contentContainerStyle={{ paddingLeft: dp(10), paddingRight: dp(28), paddingTop: dp(6), paddingBottom: dp(24) }} showsVerticalScrollIndicator={false}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-            <View
-              style={{
-                width: dp(124), height: dp(164), borderRadius: dp(18), overflow: 'hidden', backgroundColor: P.surfaceHi,
-                borderWidth: dp(1), borderColor: Fixed.stroke, alignItems: 'center', justifyContent: 'center',
-              }}
-            >
-              <Text style={[NovaType.Display, { color: P.textDim }]}>{name.slice(0, 1)}</Text>
-              <NetImage uri={api.image(personId, 'Primary', p?.primaryTag ?? null, 500)} style={StyleSheet.absoluteFill} />
-            </View>
-            <View style={{ width: dp(16) }} />
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={2} style={[NovaType.Title, { fontSize: sp(24), color: P.text }]}>{p?.name ?? name}</Text>
-              {birth ? (
-                <>
-                  <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>Born {prettyDate(birth)}</Text>
-                  {!death ? <Text numberOfLines={1} style={[NovaType.Label, { color: P.accent }]}>Age {ageBetween(birth, new Date())}</Text> : null}
-                </>
-              ) : null}
-              {death ? (
-                <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>
-                  Died {prettyDate(death)}{birth ? ` · ${ageBetween(birth, death)}` : ''}
-                </Text>
-              ) : null}
-              {p?.locations[0] ? (
-                <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim, marginTop: dp(4) }]}>{p.locations[0]}</Text>
-              ) : null}
-            </View>
-          </View>
-          <View style={{ height: dp(14) }} />
-          <Stats nMovies={nMovies} nShows={nShows} span={span} center />
-          <View style={{ height: dp(14) }} />
+          {/* Biography opened: the photo and numbers fold away so the text gets the screen's height;
+              the name stays at the top (Android 2.4.5) */}
+          {bioSt.open ? (
+            <Text numberOfLines={1} style={[NovaType.Title, { fontSize: sp(24), color: P.text, marginBottom: dp(12) }]}>{p?.name ?? name}</Text>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                <View
+                  style={{
+                    width: dp(124), height: dp(164), borderRadius: dp(18), overflow: 'hidden', backgroundColor: P.surfaceHi,
+                    borderWidth: dp(1), borderColor: Fixed.stroke, alignItems: 'center', justifyContent: 'center',
+                  }}
+                >
+                  <Text style={[NovaType.Display, { color: P.textDim }]}>{name.slice(0, 1)}</Text>
+                  <NetImage uri={api.image(personId, 'Primary', p?.primaryTag ?? null, 500)} style={StyleSheet.absoluteFill} />
+                </View>
+                <View style={{ width: dp(16) }} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={2} style={[NovaType.Title, { fontSize: sp(24), color: P.text }]}>{p?.name ?? name}</Text>
+                  <View style={{ height: dp(8) }} />
+                  {birth ? (
+                    <>
+                      <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>Born {prettyDate(birth)}</Text>
+                      {!death ? <Text numberOfLines={1} style={[NovaType.Label, { color: P.accent }]}>Age {ageBetween(birth, new Date())}</Text> : null}
+                    </>
+                  ) : null}
+                  {death ? (
+                    <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>
+                      Died {prettyDate(death)}{birth ? ` · ${ageBetween(birth, death)}` : ''}
+                    </Text>
+                  ) : null}
+                  {p?.locations[0] ? (
+                    <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim, marginTop: dp(4) }]}>{p.locations[0]}</Text>
+                  ) : null}
+                </View>
+              </View>
+              <View style={{ height: dp(14) }} />
+              <Stats nMovies={nMovies} nShows={nShows} span={span} center />
+              <View style={{ height: dp(14) }} />
+            </>
+          )}
           {bio === null ? (
             <Text style={[NovaType.Label, { color: P.textFaint }]}>No biography available.</Text>
           ) : (
-            // The biography on a dark glass card: the whole card takes the remote's highlight, OK opens it all
-            <FocusSurface ref={readMoreRef} onPress={() => setShowBio(true)} radius={18} focusedScale={1.02}>
+            // The biography on a dark glass card: OK opens it right here, ▲ ▼ scroll it, OK folds it again
+            <FocusSurface
+              ref={readMoreRef}
+              onPress={bioSt.toggle}
+              radius={18}
+              focusedScale={1.02}
+              nextFocusUp={bioSt.focusProps.nextFocusUp}
+              nextFocusDown={bioSt.focusProps.nextFocusDown}
+              onFocused={bioSt.focusProps.onFocused}
+              onBlurred={bioSt.focusProps.onBlurred}
+            >
               {focused => (
                 <View
                   style={{
@@ -129,14 +140,12 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
                 >
                   <Text style={[NovaType.Caption, { color: P.accent }]}>BIOGRAPHY</Text>
                   <View style={{ height: dp(6) }} />
-                  <Text
-                    numberOfLines={9}
-                    onTextLayout={e => setBioMore(e.nativeEvent.lines.length > 9)}
+                  <TvReadMoreText
+                    st={bioSt} text={bio} lines={9} longChars={400} focused={focused}
+                    // the left panel's height minus the name, card padding, caption and arrow line
+                    maxOpenHeight={Math.max(140, (SCREEN_H / dp(1)) - 30 - 190)}
                     style={[NovaType.Body, { fontSize: sp(14), lineHeight: sp(21), color: 'rgba(255,255,255,0.90)' }]}
-                  >
-                    {bio}
-                  </Text>
-                  {bioMore || bio.length > 400 ? <ReadItAll focused={focused} /> : null}
+                  />
                 </View>
               )}
             </FocusSurface>
@@ -164,7 +173,6 @@ export function PersonScreen({ personId, name, active }: { personId: string; nam
           )}
         </View>
       </View>
-      {showBio && active ? <BioOverlay name={p?.name ?? name} bio={p?.overview ?? ''} onClose={() => setShowBio(false)} /> : null}
     </View>
   );
 }

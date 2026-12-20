@@ -13,7 +13,7 @@ import { useBack } from '../nav/back';
 import { dp } from '../theme/scale';
 
 /** How long each picture stays, and how long one fades into the next */
-const HOLD_MS = 3000;
+const HOLD_MS = 5000;
 const FADE_MS = 900;
 /** Vega sticks have little memory next to the video: smaller pictures, like Android on low-memory sticks */
 const WIDTH = 1280;
