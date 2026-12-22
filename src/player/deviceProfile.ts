@@ -8,6 +8,28 @@ const AUDIO = ['aac', 'mp3', 'mp2', 'opus', 'flac', 'vorbis', 'pcm_s16le', 'pcm_
 
 let cached: object | null = null;
 
+/**
+ * AV1 decoded by a chip (Android 2.5.2). Asked once at start; until the answer comes (or if the TV
+ * can't say) it counts as yes, so nothing is skipped by mistake.
+ */
+let av1Chip = true;
+export async function checkAv1(): Promise<void> {
+  try {
+    const { decodingInfo } = require('@amazon-devices/react-native-w3cmedia');
+    const r = await decodingInfo({
+      type: 'file',
+      video: { contentType: 'video/mp4; codecs="av01.0.12M.10"', width: 3840, height: 2160, bitrate: 20000000, framerate: 24 },
+    });
+    av1Chip = !!r?.supported && r?.smooth !== false;
+  } catch {
+    av1Chip = true;
+  }
+}
+
+/** True for a 4K AV1 video this TV would have to calculate, with too much to calculate */
+export const tooHeavy = (codec: string, width: number, height: number) =>
+  codec.toLowerCase() === 'av1' && (width > 1920 || height > 1200) && !av1Chip;
+
 export function deviceProfile(): object {
   if (cached) return cached;
   const subs: object[] = [];

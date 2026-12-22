@@ -36,6 +36,8 @@ export interface MediaStreamInfo {
   isExternal: boolean;
   isTextSubtitle: boolean;
   videoRangeType: string;
+  /** Pictures per second (0 = unknown) */
+  fps: number;
 }
 
 /** Human label for HDR formats, or null for SDR */
@@ -66,6 +68,7 @@ export function parseStream(s: J): MediaStreamInfo {
     isExternal: !!s.IsExternal,
     isTextSubtitle: !!s.IsTextSubtitleStream,
     videoRangeType: s.VideoRangeType ?? '',
+    fps: [s.RealFrameRate, s.AverageFrameRate].map(Number).find(f => f >= 20 && f <= 61) ?? 0,
   };
 }
 

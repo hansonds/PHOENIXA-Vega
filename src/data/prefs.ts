@@ -12,6 +12,8 @@ interface Values {
   /** Max streaming bitrate in Mbps. 0 = unlimited */
   maxBitrate: number;
   autoPlayNext: boolean;
+  /** Switch the TV to the film's own rate while it plays */
+  matchFrameRate: boolean;
   heroAutoRotate: boolean;
   /** Only ever direct play (no server transcoding) */
   directOnly: boolean;
@@ -62,6 +64,7 @@ const defaults: Values = {
   token: null,
   maxBitrate: 0,
   autoPlayNext: true,
+  matchFrameRate: true,
   heroAutoRotate: true,
   directOnly: true,
   audioLang: null,
@@ -120,6 +123,8 @@ class PrefsImpl {
   set maxBitrateMbps(v: number) { values.maxBitrate = v; save(); }
   get autoPlayNext() { return values.autoPlayNext; }
   set autoPlayNext(v: boolean) { values.autoPlayNext = v; save(); }
+  get matchFrameRate() { return values.matchFrameRate !== false; }
+  set matchFrameRate(v: boolean) { values.matchFrameRate = v; save(); }
   get heroAutoRotate() { return values.heroAutoRotate; }
   set heroAutoRotate(v: boolean) { values.heroAutoRotate = v; save(); }
   get directPlayOnly() { return values.directOnly; }

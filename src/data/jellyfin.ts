@@ -1,7 +1,10 @@
 /* Jellyfin server API, ported 1:1 from Android PHOENIXA (data/JellyfinApi.kt). */
 import { Profile, prefs } from './prefs';
 import { Item, Library, MediaStreamInfo, Person, PlaySelection, parseItem, parseStream } from './models';
-import { deviceProfile } from '../player/deviceProfile';
+import { deviceProfile, tooHeavy } from '../player/deviceProfile';
+
+/** Set by watchPosition (kept apart so the two files don't need each other) */
+export const playedHooks: { byHand: (id: string) => void } = { byHand: () => {} };
 
 export class ApiException extends Error {
   code: number;
@@ -339,7 +342,9 @@ export const api = {
     await api.call(fav ? 'POST' : 'DELETE', `/Users/${api.userId}/FavoriteItems/${id}`);
   },
 
-  async setPlayed(id: string, played: boolean): Promise<void> {
+  /** [byHand]: the user marked it, so a position remembered on this TV no longer counts */
+  async setPlayed(id: string, played: boolean, byHand = true): Promise<void> {
+    if (byHand) playedHooks.byHand(id);
     await api.call(played ? 'POST' : 'DELETE', `/Users/${api.userId}/PlayedItems/${id}`);
   },
 };
@@ -390,7 +395,13 @@ export const playback = {
     const o = JSON.parse(await api.call('POST', `/Items/${itemId}/PlaybackInfo?UserId=${api.userId}`, body));
     const playSessionId: string | null = o.PlaySessionId ?? null;
     const sources: any[] = o.MediaSources ?? [];
-    const ms = sources.find(x => x?.Id === sel?.mediaSourceId) ?? sources[0];
+    const heavy = (x: any) => {
+      const v = (x?.MediaStreams ?? []).find((s: any) => s?.Type === 'Video');
+      return !!v && tooHeavy(String(v.Codec ?? ''), v.Width ?? 0, v.Height ?? 0);
+    };
+    const ms = sources.find(x => x?.Id === sel?.mediaSourceId)
+      // Nothing chosen: skip a 4K AV1 version this TV can't keep up with, if there's another (Android 2.5.2)
+      ?? sources.find(x => !heavy(x)) ?? sources[0];
     if (!ms) throw new ApiException('No playable media');
     const msId: string = ms.Id;
     const container: string = ms.Container ?? '';
@@ -432,12 +443,13 @@ export const playback = {
     };
   },
 
-  body(itemId: string, src: PlaybackSource, ticks: number, paused: boolean, audioIndex: number | null, subIndex: number | null) {
+  /** [ticks] null: still playing, but without a position (a title of unknown length, see the player) */
+  body(itemId: string, src: PlaybackSource, ticks: number | null, paused: boolean, audioIndex: number | null, subIndex: number | null) {
     return {
       ItemId: itemId,
       MediaSourceId: src.mediaSourceId,
       PlaySessionId: src.playSessionId,
-      PositionTicks: Math.max(0, Math.round(ticks)),
+      PositionTicks: ticks === null ? null : Math.max(0, Math.round(ticks)),
       IsPaused: paused,
       CanSeek: true,
       PlayMethod: 'DirectPlay',

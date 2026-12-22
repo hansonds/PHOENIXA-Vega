@@ -1,5 +1,6 @@
 import { api } from '../data/jellyfin';
 import { Item, PlaySelection } from '../data/models';
+import { WatchPosition } from '../data/watchPosition';
 import { nav } from '../nav/navigator';
 import { SyncPlay, sameId } from '../syncplay/syncplay';
 
@@ -38,7 +39,10 @@ async function startPlay(item: Item, fromStart: boolean, sel: PlaySelection | nu
   try {
     let target: Item | null;
     if (item.type === 'Series') {
-      target = await api.nextUpForSeries(item.id);
+      // An episode left half-way that couldn't be sent to the server yet comes first
+      const unsent = WatchPosition.unsentEpisode(item.id);
+      target = unsent ? await api.item(unsent).catch(() => null) : null;
+      if (!target) target = await api.nextUpForSeries(item.id);
       if (!target) {
         const eps = await api.episodes(item.id);
         target = eps.find(e => !e.played) ?? eps[0] ?? null;
@@ -54,7 +58,10 @@ async function startPlay(item: Item, fromStart: boolean, sel: PlaySelection | nu
       return;
     }
     pendingSelection = target.id === item.id ? sel : null;
-    nav.push({ kind: 'Player', itemId: target.id, startTicks: fromStart || target.played ? 0 : target.playbackPositionTicks });
+    // What this TV remembers comes first: the page may still show the position from before
+    const kept = WatchPosition.resumeMs(target.id);
+    const startTicks = fromStart ? 0 : kept !== null ? kept * 10000 : target.played ? 0 : target.playbackPositionTicks;
+    nav.push({ kind: 'Player', itemId: target.id, startTicks });
   } catch (e: any) {
     onError?.(e?.message ?? 'Playback failed');
   }

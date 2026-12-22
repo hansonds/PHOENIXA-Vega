@@ -3,6 +3,8 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { FocusManager, HWEvent, useHideSplashScreenCallback, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api } from './data/jellyfin';
 import { Profile, loadPrefs, prefs, profileKey } from './data/prefs';
+import { WatchPosition } from './data/watchPosition';
+import { checkAv1 } from './player/deviceProfile';
 import { ServerMessages } from './data/serverMessages';
 import { ServerMessageBanner } from './components/ServerMessageBanner';
 import { SyncPlay } from './syncplay/syncplay';
@@ -36,6 +38,11 @@ export function App() {
     startContentLauncher();
     (async () => {
       await loadPrefs();
+      // Places kept on this TV; what couldn't be sent last time (app closed, no internet) goes now
+      await WatchPosition.load();
+      // Whether 4K AV1 has a decoder chip here (a version this TV can't keep up with is skipped)
+      checkAv1();
+      WatchPosition.sync();
       installCrashLog();
       ThemeStore.init();
       UiScale.init();

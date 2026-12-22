@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View, findNodeHandle } from 'react-native';
+import { Animated, AppState, ScrollView, StyleSheet, Text, View, findNodeHandle } from 'react-native';
 import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-native-kepler';
-import { KeplerCaptionsView, KeplerVideoSurfaceView, TextTrack, VideoPlayer } from '@amazon-devices/react-native-w3cmedia';
+import { KeplerCaptionsView, KeplerVideoSurfaceView, TextTrack, VideoPlayer, W3CMediaTurboModule } from '@amazon-devices/react-native-w3cmedia';
 import { ApiException, ExternalSub, PlaybackSource, api, playback } from '../data/jellyfin';
 import { Lang } from '../data/lang';
+import { WatchPosition, setPosition as writePosition } from '../data/watchPosition';
 import { Item, PlaySelection, episodeLabel, isEpisode } from '../data/models';
 import { prefs } from '../data/prefs';
 import { useBack } from '../nav/back';
@@ -18,7 +19,7 @@ import { SidePanel } from '../components/OptionSheet';
 import { PauseScreensaver } from './PauseScreensaver';
 import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
-import { isDts, isUnplayableAudio } from './deviceProfile';
+import { isDts, isUnplayableAudio, tooHeavy } from './deviceProfile';
 import { pendingSelection } from './launcher';
 import { SubtitleSearch } from '../components/SubtitleSearch';
 import { SyncPlay, SyncTarget, sameId, useSyncPlay } from '../syncplay/syncplay';
@@ -172,6 +173,14 @@ function PlayerSession({
   const disposed = useRef(false);
 
   const [item, setItem] = useState<Item | null>(null);
+  const itemRef = useRef<Item | null>(null);
+  itemRef.current = item;
+  /** The last real place in the video (while a stream is set up again the player says 0) */
+  const lastPos = useRef<number | null>(null);
+  /** Played to the end (the next page may open before the player is closed) */
+  const endedRef = useRef(false);
+  /** The TV's rate was changed for this video (put back on close) */
+  const rateSet = useRef(false);
   const [src, setSrc] = useState<PlaybackSource | null>(null);
   const [ready, setReady] = useState(false); // metadata loaded
   const [inited, setInited] = useState(false); // player ready and its address set: show the video surface
@@ -218,11 +227,36 @@ function PlayerSession({
     const v = video.current;
     if (!s || cur.itemId === PLAYER_TEST_ID) return;
     const ticks = (v ? v.currentTime : 0) * 10000000;
-    const b = playback.body(cur.itemId, s, ticks, paused, audioRef.current, subRef.current);
+    // The server doesn't know how long this title is (new TorBox titles): given a position it would mark
+    // it "watched" straight away. So only say it's playing, and write the position itself (Android 2.5.1).
+    const it = itemRef.current;
+    const unknown = !!it && it.runTimeTicks <= 0;
+    const b = playback.body(cur.itemId, s, unknown ? null : ticks, paused, audioRef.current, subRef.current);
     if (kind === 'start') unplayed.current.then(() => playback.start(b));
-    else if (kind === 'progress') playback.progress(b);
-    else playback.stopped(b);
+    else if (kind === 'progress') {
+      playback.progress(b);
+      if (unknown && ticks > 150000000) writePosition(cur.itemId, ticks, Date.now()).catch(() => {});
+    } else playback.stopped(b);
   }, [cur.itemId]);
+
+  /** Where the video really is: ms, or null when it's not known */
+  const placeNow = (): number | null => {
+    const v = video.current;
+    const p = v ? v.currentTime * 1000 : 0;
+    if (p > 0) return p;
+    return lastPos.current;
+  };
+  const durationMs = () => {
+    const d = video.current?.duration;
+    return d && isFinite(d) && d > 0 ? d * 1000 : 0;
+  };
+  /** Remember the place on this TV */
+  const keepPosition = () => {
+    const it = itemRef.current;
+    if (!it || !started.current || cur.itemId === PLAYER_TEST_ID || endedRef.current) return;
+    const pos = placeNow();
+    if (pos !== null) WatchPosition.save(it, pos, durationMs());
+  };
 
   // ---------- loading ----------
   useEffect(() => {
@@ -251,7 +285,7 @@ function PlayerSession({
         // progress is saved and it shows under Continue watching (newer Jellyfin servers
         // no longer do this by themselves when playback starts)
         if (!test && it.played) {
-          unplayed.current = api.setPlayed(it.id, false).catch(() => {});
+          unplayed.current = api.setPlayed(it.id, false, false).catch(() => {});
           it = { ...it, played: false };
         }
         setItem(it);
@@ -340,6 +374,23 @@ function PlayerSession({
         const headers = { 'User-Agent': 'PHOENIXA/1.0 (Fire TV; Vega OS)' };
         if (typeof (v as any).setSrcWithCustomHeaders === 'function') (v as any).setSrcWithCustomHeaders(real, headers);
         else v.src = real;
+        // TVs: the screen switches to the film's own rate while it plays (Android 2.5.2); it goes back on close
+        const vid = s.streams.find(x => x.type === 'Video');
+        if (!test && vid && vid.fps > 0 && prefs.matchFrameRate) {
+          try {
+            const tm: any = W3CMediaTurboModule;
+            if (typeof tm?.setRefreshRate === 'function') {
+              tm.setRefreshRate(vid.fps);
+              rateSet.current = true;
+            }
+          } catch {
+            // this TV can't change its rate
+          }
+        }
+        // 4K AV1 without a decoder chip for it: say why it may stutter
+        if (vid && tooHeavy(vid.codec, vid.width, vid.height)) {
+          setToast('This is a 4K AV1 file and this TV has no AV1 chip, so it may stutter. Another version will play better.');
+        }
         v.pause();
         v.load();
         // The video surface goes on screen now (not only after the file's details arrived), so
@@ -352,7 +403,15 @@ function PlayerSession({
 
     return () => {
       disposed.current = true;
-      if (started.current) report('stopped');
+      // Done with this title: remember the place, tell the server, and make sure it has it
+      const done = itemRef.current;
+      const pos = placeNow();
+      const s = srcRef.current;
+      if (started.current && done && pos !== null && cur.itemId !== PLAYER_TEST_ID) {
+        const ended = endedRef.current || !!video.current?.ended;
+        WatchPosition.save(done, pos, durationMs(), ended);
+        WatchPosition.stopped(done, s ? playback.body(done.id, s, pos * 10000, false, audioRef.current, subRef.current) : null);
+      } else if (started.current) report('stopped');
       const v = video.current;
       if (v) {
         try {
@@ -363,6 +422,14 @@ function PlayerSession({
           v.deinitializeSync(1500);
         } catch {
           // already gone
+        }
+      }
+      if (rateSet.current) {
+        rateSet.current = false;
+        try {
+          (W3CMediaTurboModule as any).resetDisplayMode?.();
+        } catch {
+          // ignore
         }
       }
       video.current = null;
@@ -385,6 +452,9 @@ function PlayerSession({
   nextRef.current = nextEpisode;
 
   const onEnded = () => {
+    endedRef.current = true;
+    const done = itemRef.current;
+    if (done && cur.itemId !== PLAYER_TEST_ID) WatchPosition.save(done, placeNow() ?? 0, durationMs(), true);
     if (SyncPlay.inGroup) {
       // The group moves on together (or stops at the end)
       if (!(prefs.autoPlayNext && SyncPlay.onEnded())) onExit();
@@ -628,19 +698,37 @@ function PlayerSession({
       // While a jump is on its way, show where it's going (not the old spot)
       const pending = jump.current?.ms ?? seekTarget();
       setPosition(pending ?? Math.max(0, v.currentTime * 1000));
+      if (v.currentTime > 0) lastPos.current = v.currentTime * 1000;
       const d = v.duration;
       if (d && isFinite(d) && d > 0) setDuration(d * 1000);
       else if (item) setDuration(item.runTimeTicks / 10000);
       setPlaying(!v.paused);
     }, 500);
+    // Every 5 s the place is kept on this TV, every 10 s the server is told
+    let n = 0;
     const p = setInterval(() => {
-      if (started.current && video.current) report('progress', video.current.paused);
-    }, 10000);
+      keepPosition();
+      if (++n % 2 === 0 && started.current && video.current) report('progress', video.current.paused);
+    }, 5000);
     return () => {
       clearInterval(t);
       clearInterval(p);
     };
+    // (keepPosition only reads refs)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, report]);
+
+  // Home pressed, TV switched off, another app opened: from here on the app can be closed at any moment
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active' || !started.current || endedRef.current) return;
+      keepPosition();
+      if (video.current) report('progress', true);
+      WatchPosition.later();
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [report]);
 
   // ---------- controls ----------
   // Paused for a minute (video ready, no error, no menu open): the screensaver starts
@@ -755,7 +843,7 @@ function PlayerSession({
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 1400);
+    const t = setTimeout(() => setToast(null), toast.length > 40 ? 5000 : 1400);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -952,7 +1040,7 @@ function PlayerSession({
 
       {toast ? (
         <View style={{ position: 'absolute', top: dp(40), left: 0, right: 0, alignItems: 'center' }} pointerEvents="none">
-          <Text style={[NovaType.Button, { color: '#FFFFFF', backgroundColor: alpha(P.bgDeep, 0.75), borderRadius: dp(20), paddingHorizontal: dp(18), paddingVertical: dp(8) }]}>
+          <Text style={[NovaType.Button, { color: '#FFFFFF', backgroundColor: alpha(P.bgDeep, 0.75), borderRadius: dp(20), paddingHorizontal: dp(18), paddingVertical: dp(8), maxWidth: dp(620), textAlign: 'center', overflow: 'hidden' }]}>
             {toast}
           </Text>
         </View>

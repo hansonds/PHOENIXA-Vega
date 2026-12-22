@@ -32,10 +32,12 @@ export function clockText(d: Date): string {
 
 // ---------- Buttons & chips ----------
 
-export function NovaButton({ text, icon, primary = false, style, hasTVPreferredFocus, onFocused, nextFocusLeft, nextFocusRight, onPress, ref }: {
+export function NovaButton({ text, icon, primary = false, compact = false, style, hasTVPreferredFocus, onFocused, nextFocusLeft, nextFocusRight, onPress, ref }: {
   text: string;
   icon?: IconName;
   primary?: boolean;
+  /** Smaller (inside cards and lists) */
+  compact?: boolean;
   style?: StyleProp<ViewStyle>;
   hasTVPreferredFocus?: boolean;
   onFocused?: () => void;
@@ -48,8 +50,8 @@ export function NovaButton({ text, icon, primary = false, style, hasTVPreferredF
     <FocusSurface
       ref={ref}
       onPress={onPress}
-      style={[{ height: dp(48) }, style]}
-      radius={24}
+      style={[{ height: dp(compact ? 40 : 48) }, style]}
+      radius={compact ? 20 : 24}
       focusedScale={1.06}
       borderWidth={0}
       hasTVPreferredFocus={hasTVPreferredFocus}
@@ -62,11 +64,11 @@ export function NovaButton({ text, icon, primary = false, style, hasTVPreferredF
         return (
           <View
             style={{
-              height: dp(48),
+              height: dp(compact ? 40 : 48),
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: text ? dp(22) : dp(12),
-              borderRadius: dp(24),
+              paddingHorizontal: text ? dp(compact ? 16 : 22) : dp(compact ? 10 : 12),
+              borderRadius: dp(compact ? 20 : 24),
               borderWidth: dp(1),
               borderColor: focused ? 'transparent' : Fixed.stroke,
               backgroundColor: focused ? P.focus : undefined,
@@ -77,9 +79,9 @@ export function NovaButton({ text, icon, primary = false, style, hasTVPreferredF
                   : 'linear-gradient(to right, #FFFFFF24 0%, #FFFFFF14 100%)'),
             }}
           >
-            {icon ? <Icon name={icon} size={22} color={fg} /> : null}
-            {icon && text ? <View style={{ width: dp(10) }} /> : null}
-            {text ? <Text style={[NovaType.Button, { color: fg }]}>{text}</Text> : null}
+            {icon ? <Icon name={icon} size={compact ? 18 : 22} color={fg} /> : null}
+            {icon && text ? <View style={{ width: dp(compact ? 8 : 10) }} /> : null}
+            {text ? <Text numberOfLines={1} style={[NovaType.Button, compact ? { fontSize: sp(14) } : null, { color: fg }]}>{text}</Text> : null}
           </View>
         );
       }}

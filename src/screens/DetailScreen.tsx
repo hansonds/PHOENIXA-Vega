@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, ScrollView, Text, View } from 'react-native';
+import { WatchPosition } from '../data/watchPosition';
 import { api } from '../data/jellyfin';
 import { Lang } from '../data/lang';
 import {
@@ -84,6 +85,8 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
       setError(e?.message ?? "Couldn't load");
     }
   }, [itemId]);
+  // The server has just got a newer position: show it on the Resume button (Android 2.5.1)
+  useEffect(() => WatchPosition.subscribe(() => load()), [load]);
 
   useEffect(() => {
     load();

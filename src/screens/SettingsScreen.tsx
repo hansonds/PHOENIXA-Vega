@@ -25,6 +25,7 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
   useCardSize();
   const [bitrateIdx, setBitrateIdx] = useState(Math.max(0, BITRATES.indexOf(prefs.maxBitrateMbps)));
   const [autoNext, setAutoNext] = useState(prefs.autoPlayNext);
+  const [matchRate, setMatchRate] = useState(prefs.matchFrameRate);
   const [heroRotate, setHeroRotate] = useState(prefs.heroAutoRotate);
   const [showThemes, setShowThemes] = useState(false);
   // The last crash, only if it happened in this version (a crash from before an update is already fixed)
@@ -82,7 +83,7 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
           {isAdmin ? (
             <SettingRow
               title="Dashboard"
-              sub="Who's watching now, activity, devices, library scan, restart and Torvia"
+              sub="Everything on your server: who's watching, users, libraries, playback, plugins, tasks, logs and Torvia"
               value="Open"
               onPress={() => nav.push({ kind: 'Dashboard' })}
             />
@@ -103,6 +104,15 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
               const i = (bitrateIdx + 1) % BITRATES.length;
               setBitrateIdx(i);
               prefs.maxBitrateMbps = BITRATES[i];
+            }}
+          />
+          <SettingRow
+            title="Match frame rate"
+            sub="Smoother camera moves in films. The screen may go black for a moment when a film starts and ends"
+            value={matchRate ? 'On' : 'Off'}
+            onPress={() => {
+              setMatchRate(!matchRate);
+              prefs.matchFrameRate = !matchRate;
             }}
           />
           <SettingRow
