@@ -925,7 +925,7 @@ function OverviewSection({ go, hasTorvia, openTorvia }: { go: (id: number) => vo
             <Panel>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <View style={{ width: dp(54), height: dp(54), borderRadius: dp(16), overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: P.accent,
-                  experimental_backgroundImage: grad(`linear-gradient(to bottom right, ${P.accent} 0%, ${P.accent2 ?? P.accent} 100%)`) }}>
+                  experimental_backgroundImage: grad(`linear-gradient(135deg, ${P.accent} 0%, ${P.accent2} 100%)`) }}>
                   <Icon name="dns" size={28} color={P.onFocus} />
                 </View>
                 <View style={{ width: dp(16) }} />
@@ -2320,6 +2320,12 @@ function LogView({ name, onClose }: { name: string; onClose: () => void }) {
   const scroll = useRef<ScrollView>(null);
   const y = useRef(0);
   const [atTop, setAtTop] = useState(false);
+  // A short log doesn't scroll at all: then ▲ goes straight back to the buttons
+  const boxH = useRef(0);
+  const contentH = useRef(0);
+  const checkFits = () => {
+    if (boxH.current > 0 && contentH.current > 0 && contentH.current <= boxH.current + 2) setAtTop(true);
+  };
   const boxRef = useRef<any>(null);
   const [self, setSelf] = useState<number | undefined>(undefined);
   useBack(true, onClose);
@@ -2368,6 +2374,14 @@ function LogView({ name, onClose }: { name: string; onClose: () => void }) {
           }}
         >
           <ScrollView ref={scroll} focusable={false} contentContainerStyle={{ padding: dp(14) }}
+            onLayout={e => {
+              boxH.current = e.nativeEvent.layout.height;
+              checkFits();
+            }}
+            onContentSizeChange={(_w, h) => {
+              contentH.current = h;
+              checkFits();
+            }}
             onScroll={e => {
               y.current = e.nativeEvent.contentOffset.y;
               setAtTop(y.current <= 2);

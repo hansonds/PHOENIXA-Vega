@@ -176,7 +176,8 @@ function PlayerSession({
   const itemRef = useRef<Item | null>(null);
   itemRef.current = item;
   /** The last real place in the video (while a stream is set up again the player says 0) */
-  const lastPos = useRef<number | null>(null);
+  // (starts at the resume point: until the player has jumped there, that's where the title is)
+  const lastPos = useRef<number | null>(cur.startTicks > 0 ? cur.startTicks / 10000 : null);
   /** Played to the end (the next page may open before the player is closed) */
   const endedRef = useRef(false);
   /** The TV's rate was changed for this video (put back on close) */
@@ -242,6 +243,8 @@ function PlayerSession({
   /** Where the video really is: ms, or null when it's not known */
   const placeNow = (): number | null => {
     const v = video.current;
+    // Not started yet (or still jumping to the resume point): the player's 0 means nothing
+    if (!startedPlayback.current) return lastPos.current;
     const p = v ? v.currentTime * 1000 : 0;
     if (p > 0) return p;
     return lastPos.current;
