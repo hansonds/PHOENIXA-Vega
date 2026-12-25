@@ -2,8 +2,9 @@ import React, { createRef, RefObject, useCallback, useEffect, useRef, useState }
 import { Animated, AppState, Easing, FlatList, findNodeHandle, ScrollView, Text, View } from 'react-native';
 import { HWEvent, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { WatchPosition } from '../data/watchPosition';
+import { News } from '../data/news';
 import { api } from '../data/jellyfin';
-import { Item, Library, isSeries } from '../data/models';
+import { Item, Library, isSeries, shownSeriesId } from '../data/models';
 import { prefs } from '../data/prefs';
 import { nav } from '../nav/navigator';
 import { useBack } from '../nav/back';
@@ -243,6 +244,14 @@ export function HomeScreen({ active }: { active: boolean }) {
     });
     return () => sub.remove();
   }, [active, refreshIfStale]);
+  // Titles were added or removed on the server: show them (Android 2.6.0)
+  useEffect(
+    () => News.subscribe(() => {
+      if (st.loaded) st.load(false).then(refreshed);
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [st],
+  );
   // The server has just got a newer position: show it in Continue watching (Android 2.5.1)
   useEffect(
     () => WatchPosition.subscribe(() => {
@@ -459,14 +468,16 @@ export function HomeScreen({ active }: { active: boolean }) {
                     if (st.heroMode) setHero(false);
                     keepRowVisible(rowIndex);
                   };
-                  const onPress = () => (row.playOnClick ? onPlay(item) : nav.push({ kind: 'Detail', itemId: item.id }));
+                  // "Recently Added": a new episode or season opens its series
+                  const latest = row.key.startsWith('latest-');
+                  const onPress = () => (row.playOnClick ? onPlay(item) : nav.push({ kind: 'Detail', itemId: (latest ? shownSeriesId(item) : null) ?? item.id }));
                   // From the first row, UP always lands cleanly on the banner's Play button
                   const up = rowIndex === 0 ? playHandle : undefined;
                   return row.landscape ? (
                     <LandscapeCard ref={cardRef(key)} item={item} onPress={onPress} onFocused={onFocused}
                       width={UiScale.landscapeWidth} nextFocusUp={up} />
                   ) : (
-                    <PosterCard ref={cardRef(key)} item={item} onPress={onPress} onFocused={onFocused}
+                    <PosterCard ref={cardRef(key)} item={item} asSeries={latest} onPress={onPress} onFocused={onFocused}
                       width={UiScale.posterWidth} showTitle nextFocusUp={up} />
                   );
                 }}

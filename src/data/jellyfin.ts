@@ -54,6 +54,51 @@ async function request(
   }
 }
 
+// ---------- Servers before Jellyfin 10.9 ----------
+
+const trimEnd = (s: string) => s.replace(/\/+$/, '');
+/** Known to be older than 10.9 (remembered, so pictures are right from the first moment) */
+const isOld = (base: string) => prefs.oldServer === trimEnd(base);
+let newServer: string | null = null;
+
+/** Asks the server once which version it is */
+export async function findOutIfOld(): Promise<boolean> {
+  const base = trimEnd(api.server);
+  if (isOld(base)) return true;
+  if (newServer === base) return false;
+  const v = String(JSON.parse(await api.request('GET', '/System/Info/Public')).Version ?? '').split('.').map(x => parseInt(x, 10) || 0);
+  const old = v.length >= 2 && (v[0] < 10 || (v[0] === 10 && v[1] < 9));
+  if (old) prefs.oldServer = base;
+  else newServer = base;
+  return old;
+}
+
+/** The address an old server has for the same thing (null: it's the same) */
+function oldPath(path: string): string | null {
+  const q = path.indexOf('?');
+  const route = q < 0 ? path : path.slice(0, q);
+  const params = (q < 0 ? '' : path.slice(q + 1)).split('&').filter(x => x);
+  const u = params.find(x => x.startsWith('userId='))?.slice(7);
+  if (!u) return null;
+  const id = route.slice(route.lastIndexOf('/') + 1);
+  let r: string;
+  if (route === '/UserViews') r = `/Users/${u}/Views`;
+  else if (route === '/UserItems/Resume') r = `/Users/${u}/Items/Resume`;
+  else if (route.startsWith('/UserItems/')) r = `/Users/${u}/Items/` + route.slice('/UserItems/'.length);
+  else if (route.startsWith('/UserFavoriteItems/')) r = `/Users/${u}/FavoriteItems/${id}`;
+  else if (route.startsWith('/UserPlayedItems/')) r = `/Users/${u}/PlayedItems/${id}`;
+  else if (route === '/Items' || route === '/Items/Latest' || (route.startsWith('/Items/') && ((route.match(/\//g) ?? []).length === 2 || id === 'LocalTrailers' || id === 'SpecialFeatures'))) r = `/Users/${u}${route}`;
+  else return null;
+  const rest = params.filter(x => !x.startsWith('userId='));
+  return rest.length ? r + '?' + rest.join('&') : r;
+}
+
+/** Where a user's own picture is */
+export function userImageUrl(base: string, id: string, tag: string | null): string {
+  const b = trimEnd(base);
+  return isOld(b) ? `${b}/Users/${id}/Images/Primary?maxWidth=300&quality=90${tag ? `&tag=${tag}` : ''}` : `${b}/UserImage?userId=${id}${tag ? `&tag=${tag}` : ''}`;
+}
+
 export const api = {
   get server(): string {
     return prefs.server.replace(/\/+$/, '');
@@ -70,14 +115,39 @@ export const api = {
 
   authHeader,
 
+  /**
+   * PHOENIXA uses the addresses Jellyfin has had since 10.9 (the ones before that disappear in newer
+   * versions). For an older server they're turned back into what it knows (Android 2.5.5).
+   */
   async call(method: string, path: string, body?: unknown, baseOverride?: string, tokenOverride: string | null = prefs.token): Promise<string> {
+    const old = baseOverride === undefined ? oldPath(path) : null;
+    if (old && isOld(api.server)) {
+      try {
+        return await api.request(method, old, body, undefined, tokenOverride);
+      } catch (e) {
+        if (!(e instanceof ApiException) || (e.code !== 404 && e.code !== 405)) throw e;
+        // Perhaps the server was updated since: the new address is tried below
+        prefs.oldServer = null;
+      }
+    }
+    try {
+      return await api.request(method, path, body, baseOverride, tokenOverride);
+    } catch (e) {
+      if (!old || !(e instanceof ApiException) || ![400, 404, 405].includes(e.code)) throw e;
+      if (!(await findOutIfOld().catch(() => false))) throw e;
+      return api.request(method, old, body, undefined, tokenOverride);
+    }
+  },
+
+  async request(method: string, path: string, body?: unknown, baseOverride?: string, tokenOverride: string | null = prefs.token): Promise<string> {
     const url = (baseOverride ?? api.server) + path;
     const resp = await request(method, url, body, tokenOverride, 30000);
     const text = await resp.text();
     if (!resp.ok) {
       let msg: string;
       switch (resp.status) {
-        case 401: msg = 'Wrong username or password'; break;
+        // (With a saved sign-in, 401 means the sign-in itself has run out)
+        case 401: msg = tokenOverride ? 'This sign-in is no longer valid. Sign out and sign in again.' : 'Wrong username or password'; break;
         case 404: msg = 'Not found'; break;
         case 502: case 503: case 504:
           msg = `The server is temporarily unavailable (${resp.status}). Please try again later.`; break;
@@ -102,7 +172,9 @@ export const api = {
     const txt = (await api.call('GET', path)).trim();
     const j = JSON.parse(txt);
     const arr: any[] = Array.isArray(j) ? j : j.Items ?? [];
-    return arr.filter(Boolean).map(parseItem);
+    // A title sent twice would show twice (and confuse the row's keys)
+    const seen = new Set<string>();
+    return arr.filter(Boolean).map(parseItem).filter(i => !seen.has(i.id) && !!seen.add(i.id));
   },
 
   // ---------- Auth ----------
@@ -186,7 +258,7 @@ export const api = {
   },
 
   async person(id: string): Promise<Item> {
-    return parseItem(await api.getObj(`/Users/${api.userId}/Items/${id}?Fields=Overview,ProductionLocations`));
+    return parseItem(await api.getObj(`/Items/${id}?userId=${api.userId}`));
   },
 
   /**
@@ -196,7 +268,7 @@ export const api = {
   async personWithBio(id: string, name: string): Promise<Item | null> {
     const byName = async (): Promise<Item | null> => {
       try {
-        return parseItem(await api.getObj(`/Persons/${enc(name)}?userId=${api.userId}&Fields=Overview,ProductionLocations`));
+        return parseItem(await api.getObj(`/Persons/${enc(name)}?userId=${api.userId}`));
       } catch {
         return null;
       }
@@ -224,25 +296,24 @@ export const api = {
   /** Movies and shows a person appears in */
   filmography: (personId: string) =>
     api.getItems(
-      `/Users/${api.userId}/Items?PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series` +
+      `/Items?userId=${api.userId}&PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series` +
         `&SortBy=ProductionYear,PremiereDate,SortName&SortOrder=Descending&Fields=${FIELDS}${IMG}`,
     ),
 
   userImage(): string {
     // With the picture's tag when known, so a new picture shows up instead of the old cached one
-    const tag = prefs.userImageTag ? `&tag=${prefs.userImageTag}` : '';
-    return `${api.server}/Users/${api.userId}/Images/Primary?maxWidth=120&quality=90${tag}`;
+    return userImageUrl(api.server, api.userId, prefs.userImageTag ?? 'none');
   },
 
   /** A saved person's profile picture (null when they have none) */
-  profileImage(p: Profile, w = 300): string | null {
-    return p.imageTag ? `${p.server.replace(/\/+$/, '')}/Users/${p.userId}/Images/Primary?maxWidth=${w}&quality=90&tag=${p.imageTag}` : null;
+  profileImage(p: Profile): string | null {
+    return p.imageTag ? userImageUrl(p.server, p.userId, p.imageTag) : null;
   },
 
   // ---------- Browse ----------
 
   async libraries(): Promise<Library[]> {
-    const o = await api.getObj(`/Users/${api.userId}/Views`);
+    const o = await api.getObj(`/UserViews?userId=${api.userId}`);
     const arr: any[] = o.Items ?? [];
     return arr.filter(Boolean).map(x => ({
       id: x.Id ?? '',
@@ -254,12 +325,12 @@ export const api = {
 
   async featured(limit = 10): Promise<Item[]> {
     const a = await api.getItems(
-      `/Users/${api.userId}/Items?IncludeItemTypes=Movie,Series&Recursive=true&SortBy=Random&Limit=${limit}` +
+      `/Items?userId=${api.userId}&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=Random&Limit=${limit}` +
         `&ImageTypes=Backdrop&HasOverview=true&Fields=${FIELDS}${IMG}&IsPlayed=false`,
     );
     if (a.length) return a;
     return api.getItems(
-      `/Users/${api.userId}/Items?IncludeItemTypes=Movie,Series&Recursive=true&SortBy=Random&Limit=${limit}` +
+      `/Items?userId=${api.userId}&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=Random&Limit=${limit}` +
         `&ImageTypes=Backdrop&Fields=${FIELDS}${IMG}`,
     );
   },
@@ -270,11 +341,11 @@ export const api = {
     const out: Item[] = [];
     for (let i = 0; i < all.length; i += 60) {
       const part = all.slice(i, i + 60);
-      out.push(...(await api.getItems(`/Users/${api.userId}/Items?Ids=${part.join(',')}&Fields=${FIELDS}${IMG}`)));
+      out.push(...(await api.getItems(`/Items?userId=${api.userId}&Ids=${part.join(',')}&Fields=${FIELDS}${IMG}`)));
     }
     return out;
   },
-  resume: () => api.getItems(`/Users/${api.userId}/Items/Resume?Limit=20&MediaTypes=Video&Fields=${FIELDS}${IMG}`),
+  resume: () => api.getItems(`/UserItems/Resume?userId=${api.userId}&Limit=20&MediaTypes=Video&Fields=${FIELDS}${IMG}`),
 
   nextUp: () => api.getItems(`/Shows/NextUp?UserId=${api.userId}&Limit=20&Fields=${FIELDS}${IMG}&EnableResumable=false`),
 
@@ -283,26 +354,22 @@ export const api = {
     return l[0] ?? null;
   },
 
-  latest: (parentId: string) => api.getItems(`/Users/${api.userId}/Items/Latest?ParentId=${parentId}&Limit=24&Fields=${FIELDS}${IMG}`),
+  latest: (parentId: string) => api.getItems(`/Items/Latest?userId=${api.userId}&ParentId=${parentId}&Limit=24&Fields=${FIELDS}${IMG}`),
 
   favorites: (types = 'Movie,Series', limit = 40) =>
-    api.getItems(`/Users/${api.userId}/Items?Filters=IsFavorite&IncludeItemTypes=${types}&Recursive=true&SortBy=SortName&Limit=${limit}&Fields=${FIELDS}${IMG}`),
+    api.getItems(`/Items?userId=${api.userId}&Filters=IsFavorite&IncludeItemTypes=${types}&Recursive=true&SortBy=SortName&Limit=${limit}&Fields=${FIELDS}${IMG}`),
 
   async item(id: string): Promise<Item> {
-    return parseItem(await api.getObj(`/Users/${api.userId}/Items/${id}?Fields=${FIELDS},People,Taglines,Studios,MediaSources`));
+    return parseItem(await api.getObj(`/Items/${id}?userId=${api.userId}&Fields=${FIELDS},People,Taglines,Studios,MediaSources`));
   },
 
   /** Trailers, behind the scenes, deleted scenes… stored with the movie or show (not theme songs) */
   async extras(id: string): Promise<Item[]> {
     const get = async (kind: string): Promise<Item[]> => {
       try {
-        return await api.getItems(`/Items/${id}/${kind}?UserId=${api.userId}&Fields=${FIELDS}`);
+        return await api.getItems(`/Items/${id}/${kind}?userId=${api.userId}&Fields=${FIELDS}`);
       } catch {
-        try {
-          return await api.getItems(`/Users/${api.userId}/Items/${id}/${kind}?Fields=${FIELDS}`);
-        } catch {
-          return [];
-        }
+        return [];
       }
     };
     const trailers = (await get('LocalTrailers')).map(t => (t.extraType ? t : { ...t, extraType: 'Trailer' }));
@@ -318,7 +385,7 @@ export const api = {
 
   /** Items inside a collection (BoxSet) or folder */
   children: (parentId: string) =>
-    api.getItems(`/Users/${api.userId}/Items?ParentId=${parentId}&SortBy=ProductionYear,PremiereDate,SortName&SortOrder=Ascending&Fields=${FIELDS}${IMG}`),
+    api.getItems(`/Items?userId=${api.userId}&ParentId=${parentId}&SortBy=ProductionYear,PremiereDate,SortName&SortOrder=Ascending&Fields=${FIELDS}${IMG}`),
 
   similar: (id: string) => api.getItems(`/Items/${id}/Similar?UserId=${api.userId}&Limit=16&Fields=${FIELDS}${IMG}`),
 
@@ -328,7 +395,7 @@ export const api = {
         : lib.collectionType === 'tvshows' ? '&IncludeItemTypes=Series'
           : lib.collectionType === 'boxsets' ? '&IncludeItemTypes=BoxSet' : '';
     const o = await api.getObj(
-      `/Users/${api.userId}/Items?ParentId=${lib.id}&Recursive=true${types}&SortBy=${sortBy}&SortOrder=${sortOrder}` +
+      `/Items?userId=${api.userId}&ParentId=${lib.id}&Recursive=true${types}&SortBy=${sortBy}&SortOrder=${sortOrder}` +
         `&StartIndex=${start}&Limit=${limit}&Fields=${FIELDS}${IMG}`,
     );
     const list: Item[] = (o.Items ?? []).filter(Boolean).map(parseItem);
@@ -336,16 +403,16 @@ export const api = {
   },
 
   search: (term: string) =>
-    api.getItems(`/Users/${api.userId}/Items?SearchTerm=${enc(term)}&Recursive=true&IncludeItemTypes=Movie,Series,Episode&Limit=60&Fields=${FIELDS}${IMG}`),
+    api.getItems(`/Items?userId=${api.userId}&SearchTerm=${enc(term)}&Recursive=true&IncludeItemTypes=Movie,Series,Episode&Limit=60&Fields=${FIELDS}${IMG}`),
 
   async setFavorite(id: string, fav: boolean): Promise<void> {
-    await api.call(fav ? 'POST' : 'DELETE', `/Users/${api.userId}/FavoriteItems/${id}`);
+    await api.call(fav ? 'POST' : 'DELETE', `/UserFavoriteItems/${id}?userId=${api.userId}`);
   },
 
   /** [byHand]: the user marked it, so a position remembered on this TV no longer counts */
   async setPlayed(id: string, played: boolean, byHand = true): Promise<void> {
     if (byHand) playedHooks.byHand(id);
-    await api.call(played ? 'POST' : 'DELETE', `/Users/${api.userId}/PlayedItems/${id}`);
+    await api.call(played ? 'POST' : 'DELETE', `/UserPlayedItems/${id}?userId=${api.userId}`);
   },
 };
 

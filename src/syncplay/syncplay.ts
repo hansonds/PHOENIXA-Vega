@@ -8,6 +8,7 @@
  * server tells everyone in the group (us included) exactly when to do it. A live connection
  * (WebSocket) to the server carries those commands.
  */
+import { WatchPosition } from '../data/watchPosition';
 import { useSyncExternalStore } from 'react';
 import { api } from '../data/jellyfin';
 import { Item, isEpisode } from '../data/models';
@@ -175,7 +176,7 @@ function openSocket() {
   if (!token) return;
   const url =
     api.server.replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://') +
-    `/socket?api_key=${token}&deviceId=${encodeURIComponent(prefs.deviceId)}`;
+    `/socket?ApiKey=${token}&api_key=${token}&deviceId=${encodeURIComponent(prefs.deviceId)}`;
   let sock: WebSocket;
   try {
     // React Native's WebSocket takes headers as a third argument
@@ -253,6 +254,8 @@ function onSocketMessage(text: string) {
 }
 
 /** Works out how far our clock is from the server's (a few quick round trips; the fastest wins) */
+/** Where the server tells its time (moved in newer Jellyfin) */
+let timePath = '/GetUtcTime';
 let clockGen = 0;
 function startClockSync() {
   if (timeLoop) clearTimeout(timeLoop);
@@ -263,13 +266,15 @@ function startClockSync() {
     let best: { rtt: number; off: number } | null = null;
     for (let i = 0; i < 4; i++) {
       const t0 = Date.now();
-      const [code, body] = await raw('GET', '/GetUtcTime');
+      const [code, body] = await raw('GET', timePath);
+      // (Jellyfin 13 has it at a new address, with new names)
+      if (code === 404) timePath = timePath === '/GetUtcTime' ? '/System/Time' : '/GetUtcTime';
       const t3 = Date.now();
       if (code === 200) {
         try {
           const o = JSON.parse(body);
-          const t1 = parseIso(o.RequestReceptionTime);
-          const t2 = parseIso(o.ResponseTransmissionTime);
+          const t1 = parseIso(o.RequestReceptionTime ?? o.ReceiveTime);
+          const t2 = parseIso(o.ResponseTransmissionTime ?? o.RespondTime);
           if (t1 !== null && t2 !== null) {
             const rtt = t3 - t0 - (t2 - t1);
             const off = (t1 - t0 + (t2 - t3)) / 2;
@@ -488,7 +493,9 @@ async function queueFor(item: Item, fromStart: boolean): Promise<[string[], numb
     start = item;
   }
   if (!start) return [[], 0];
-  const ticks = fromStart || start.played ? 0 : start.playbackPositionTicks;
+  // (The place kept on this TV comes first: the server may not have it yet)
+  const kept = WatchPosition.resumeMs(start.id);
+  const ticks = fromStart ? 0 : kept !== null ? kept * 10000 : start.played ? 0 : start.playbackPositionTicks;
   if (!isEpisode(start) || !start.seriesId) return [[start.id], ticks];
   const all = await api.episodes(start.seriesId);
   // Specials (season 0) aren't "next" after a normal episode

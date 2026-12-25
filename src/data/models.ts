@@ -1,4 +1,5 @@
 /* Data models, ported 1:1 from Android PHOENIXA (data/Models.kt). */
+import { FileTags, fileTags } from './fileTags';
 
 type J = Record<string, any>;
 
@@ -177,6 +178,8 @@ export interface Item {
   endDate: string | null;
   locations: string[];
   mediaSources: MediaSourceInfo[];
+  /** Where the file is on the server (only for people the server tells it to) */
+  path: string | null;
   /** For extras: Trailer, BehindTheScenes, DeletedScene… */
   extraType: string | null;
   /** Trailers on the web (YouTube links) */
@@ -313,7 +316,25 @@ export function parseItem(o: J): Item {
     endDate: str(o, 'EndDate'),
     locations: strList(o.ProductionLocations),
     mediaSources: sources,
+    path: str(o, 'Path'),
     extraType: str(o, 'ExtraType'),
     remoteTrailers: Array.isArray(o.RemoteTrailers) ? o.RemoteTrailers.map((t: J) => t?.Url).filter((u: unknown) => typeof u === 'string' && u) : [],
   };
+}
+
+/** For "Recently Added", where a new episode or season stands for its series: that series */
+export const shownSeriesId = (i: Item): string | null => (i.seriesId && (i.type === 'Episode' || i.type === 'Season') ? i.seriesId : null);
+
+/** "S1 E8 · Forever" (a season: its name) */
+export function episodeLine(i: Item): string {
+  if (i.type !== 'Episode') return i.name;
+  const se = [i.parentIndexNumber !== null ? `S${i.parentIndexNumber}` : null, i.indexNumber !== null ? `E${i.indexNumber}` : null].filter(Boolean).join(' ');
+  return [se || null, i.name || null].filter(Boolean).join(' · ');
+}
+
+/** From the file's name (title page; [source] = the version chosen there) */
+export function itemFileTags(i: Item, source?: MediaSourceInfo | null): FileTags {
+  const s = source ?? i.mediaSources[0];
+  const own = fileTags(s?.name);
+  return own.quality.length || own.languages.length || i.mediaSources.length > 1 ? own : fileTags(i.path);
 }

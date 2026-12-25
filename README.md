@@ -42,6 +42,12 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 - **Dashboard for server admins** (Settings → Dashboard, same as Android 2.5.0): a side menu with an overview, who's watching, users and their rights, libraries with every library setting, playback and transcoding, devices, activity, scheduled tasks, plugins (catalogue, updates, repositories), server settings, networking, API keys, logs, backups, Quick Connect, and every Torvia setting (sync, TorBox key, playback, Search & Add, notifications, messages, updates).
 - **The place you stopped at is always kept** (Android 2.5.1): saved on the TV every few seconds and checked with the server after playback; what couldn't be sent goes out later. Titles of unknown length (new TorBox titles) aren't marked watched by mistake.
 - **Match frame rate** (Settings, on by default): the TV switches to the film's own rate while it plays. A 4K AV1 version this TV can't decode by chip is skipped when there's another version.
+- **Two subtitles at once, and how they look** (Android 2.6.0): Subtitles → Second subtitle, and Appearance (move and resize with the arrows, colour, together or apart). A second language for every video can be set in Settings. Subtitles are drawn by PHOENIXA itself, the same size and place in every film.
+- **Tags from the file's name** (2.5.9): quality and languages on a title page come from the file's name until the server has looked inside the file (TorBox titles).
+- **New titles appear by themselves** (2.6.0): while Home or a library is open, PHOENIXA checks every minute for added or removed titles.
+- **Recently Added shows new episodes as their series** (2.5.6), with the episode on the second line.
+- **Jellyfin 10.9+ addresses**, with older servers still working (2.5.5); own password change asks for the current one; Watch together works with newer servers too.
+- **Screensaver picture time** (Settings): 3 to 20 seconds.
 - **Watching a finished title again** takes off its watched tick, so the new progress is saved and it shows under Continue Watching.
 - **11 colour themes**, card size, streaming quality, auto-play and carousel settings, **About** page. The last crash report is shown only to server admins.
 

@@ -8,6 +8,7 @@ import { PLAYER_TEST_ID } from '../player/PlayerScreen';
 import { Icon } from '../components/Icon';
 import { FocusSurface } from '../components/FocusSurface';
 import { OptionSheet } from '../components/OptionSheet';
+import { SUB_LANGUAGES } from '../data/remoteSubs';
 import { requestFocus } from '../components/focus';
 import { TopNav } from '../components/TopNav';
 import { NovaButton } from '../components/Widgets';
@@ -28,6 +29,10 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
   const [matchRate, setMatchRate] = useState(prefs.matchFrameRate);
   const [heroRotate, setHeroRotate] = useState(prefs.heroAutoRotate);
   const [showThemes, setShowThemes] = useState(false);
+  const [pickSecond, setPickSecond] = useState(false);
+  const [secondLang, setSecondLang] = useState(prefs.secondSubLang);
+  const [pickSaver, setPickSaver] = useState(false);
+  const [saverSec, setSaverSec] = useState(prefs.saverSeconds);
   // The last crash, only if it happened in this version (a crash from before an update is already fixed)
   const [crash, setCrash] = useState(() => {
     if (prefs.lastCrash && prefs.lastCrashVersion !== APP_VERSION) {
@@ -125,6 +130,18 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
             }}
           />
           <SettingRow
+            title="Second subtitle"
+            sub="Show a second language with every video that has it. You can also choose one while watching, under Subtitles"
+            value={SUB_LANGUAGES.find(l => l[0] === secondLang)?.[1] ?? (secondLang ? secondLang : 'Off')}
+            onPress={() => setPickSecond(true)}
+          />
+          <SettingRow
+            title="Screensaver picture time"
+            sub="How long each picture stays. The screensaver starts when a video has been paused for a minute"
+            value={`${saverSec} seconds`}
+            onPress={() => setPickSaver(true)}
+          />
+          <SettingRow
             title="Test the player"
             sub="Plays a short sample video (H.264 / AAC) to check that video works on this device"
             value="Play"
@@ -199,6 +216,34 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
         </View>
       </ScrollView>
 
+      {pickSecond && active ? (
+        <OptionSheet
+          title="Second subtitle"
+          options={[
+            { label: 'Off', detail: 'Only when you choose one while watching', selected: secondLang === null },
+            ...SUB_LANGUAGES.map(([code, nm]) => ({ label: nm, detail: '', selected: code === secondLang })),
+          ]}
+          onSelect={i => {
+            const v = i === 0 ? null : SUB_LANGUAGES[i - 1][0];
+            prefs.secondSubLang = v;
+            setSecondLang(v);
+            setPickSecond(false);
+          }}
+          onDismiss={() => setPickSecond(false)}
+        />
+      ) : null}
+      {pickSaver && active ? (
+        <OptionSheet
+          title="Screensaver picture time"
+          options={prefs.saverTimes.map(s => ({ label: `${s} seconds`, detail: s === 5 ? 'Default' : '', selected: s === saverSec }))}
+          onSelect={i => {
+            prefs.saverSeconds = prefs.saverTimes[i];
+            setSaverSec(prefs.saverTimes[i]);
+            setPickSaver(false);
+          }}
+          onDismiss={() => setPickSaver(false)}
+        />
+      ) : null}
       {showThemes && active ? (
         <OptionSheet
           title="Theme"

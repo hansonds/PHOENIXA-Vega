@@ -108,7 +108,7 @@ export function LoginScreen({ onLoggedIn, onCancel, active = true }: { onLoggedI
       setQcSecret(secret);
     } catch (e: any) {
       const m: string = e?.message ?? '';
-      setError(e?.code === 401 || m.includes('401') || m.toLowerCase().includes('error') ? 'Quick Connect is disabled on this server' : m);
+      setError([400, 401, 403].includes(e?.code) ? 'Quick Connect is disabled on this server' : m);
     } finally {
       setBusy(false);
     }

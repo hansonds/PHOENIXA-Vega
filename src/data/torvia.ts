@@ -252,7 +252,8 @@ export const torvia = {
   },
 
   async search(query: string): Promise<TorviaTitle[]> {
-    return arr((await get(`/TorviaSearch/Search?query=${enc(query)}`)).results).map(title);
+    const all = arr((await get(`/TorviaSearch/Search?query=${enc(query)}`)).results).map(title);
+    return all.filter((t, i) => all.findIndex(u => u.type === t.type && u.tmdbId === t.tmdbId) === i);
   },
 
   async details(type: string, tmdbId: number): Promise<TorviaDetails> {
@@ -278,7 +279,7 @@ export const torvia = {
       playsLabel: s(x, 'playsLabel'), packSize: s(x, 'packSize'), summary: s(x, 'summary'), source: s(x, 'source'),
       codec: s(x, 'codec'), audio: s(x, 'audio'), subtitles: s(x, 'subtitles'), container: s(x, 'container'),
       isSeasonPack: !!x.isSeasonPack,
-    }));
+    })).filter((r, i, all) => all.findIndex(q2 => q2.hash === r.hash && q2.fileName === r.fileName) === i); // two sources can offer the very same file
     return { releases, jellyfinItemId: sn(o, 'jellyfinItemId') };
   },
 

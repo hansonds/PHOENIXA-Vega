@@ -23,13 +23,18 @@ export function DialogFrame({ onDismiss, children }: { onDismiss: () => void; ch
   });
   useEffect(() => () => {
     if (before == null) return;
-    setTimeout(() => {
+    // The closing box may hold on to the highlight for a moment (slow sticks): try until it's back (Android 2.5.4)
+    let n = 0;
+    const again = () => {
       try {
+        if ((FocusManager.getFocused() as any) === before) return;
         FocusManager.focus(before);
       } catch {
-        // that control is gone
+        return; // that control is gone
       }
-    }, 100);
+      if (++n < 8) setTimeout(again, 80);
+    };
+    setTimeout(again, 100);
   }, [before]);
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(P.bgDeep, 0.78), alignItems: 'center', justifyContent: 'center' }]}>

@@ -1,7 +1,7 @@
 import React, { ReactNode, useEffect, useRef } from 'react';
 import { Animated, Easing, FlatList, StyleProp, Text, View, ViewStyle } from 'react-native';
 import {
-  Item, episodeLabel, isEpisode, isSeries, progress as itemProgress, qualityBadges, audioLanguages, runtimeMinutes,
+  Item, episodeLabel, isEpisode, isSeries, progress as itemProgress, qualityBadges, audioLanguages, runtimeMinutes, episodeLine, shownSeriesId, itemFileTags, MediaSourceInfo,
 } from '../data/models';
 import { api } from '../data/jellyfin';
 import { dp, sp } from '../theme/scale';
@@ -111,10 +111,15 @@ export function GlassChip({ text, accent, style }: { text: string; accent?: stri
 }
 
 /** Title page: picture and sound quality, then the spoken languages (4K · HDR10 · Atmos · 5.1 · Malayalam · Tamil) */
-export function QualityChips({ item }: { item: Item }) {
+export function QualityChips({ item, source }: { item: Item; source?: MediaSourceInfo | null }) {
   const P = usePalette();
-  const quality = qualityBadges(item);
-  const langs = audioLanguages(item);
+  // Until a title has been played, the server often knows nothing about its file (TorBox / Torvia):
+  // then the file's name says it. Once played, the server has looked inside: what it found counts (Android 2.5.9).
+  const named = itemFileTags(item, source);
+  const known = (source?.streams.length ? source.streams : item.streams).some(s => s.type === 'Video' && (s.height ?? 0) > 0);
+  const quality = known ? qualityBadges(item) : [...named.quality, ...qualityBadges(item).filter(b => b.endsWith('versions'))];
+  const own = audioLanguages(item);
+  const langs = known ? (own.length ? own : named.languages) : named.languages.length ? named.languages : own;
   if (!quality.length && !langs.length) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: dp(6), rowGap: dp(6) }}>
@@ -198,8 +203,10 @@ export function ShimmerBox({ style }: { style?: StyleProp<ViewStyle> }) {
 
 const fill = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
 
-export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTitle = false, hasTVPreferredFocus, onFocused, nextFocusUp, nextFocusRight, ref }: {
+export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTitle = false, asSeries = false, hasTVPreferredFocus, onFocused, nextFocusUp, nextFocusRight, ref }: {
   item: Item;
+  /** An episode or season is shown as its series (poster and name, the episode on the second line; Android 2.5.6) */
+  asSeries?: boolean;
   onPress: () => void;
   width?: number;
   showTitle?: boolean;
@@ -210,7 +217,9 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
   nextFocusRight?: number;
 } & { ref?: React.Ref<any> }) {
   const P = usePalette();
-  const poster = api.poster(item, 360);
+  const series = asSeries ? shownSeriesId(item) : null;
+  const name = series ? item.seriesName ?? item.name : item.name;
+  const poster = (series && item.seriesPrimaryTag ? api.image(series, 'Primary', item.seriesPrimaryTag, 360) : null) ?? api.poster(item, 360);
   const prog = itemProgress(item);
   return (
     <View style={{ width: dp(width) }}>
@@ -229,7 +238,7 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
             <NetImage uri={poster} style={fill} />
             {!poster ? (
               <View style={[fill, { alignItems: 'center', justifyContent: 'center', padding: dp(12) }]}>
-                <Text style={[NovaType.Section, { color: P.text, textAlign: 'center' }]}>{item.name}</Text>
+                <Text style={[NovaType.Section, { color: P.text, textAlign: 'center' }]}>{name}</Text>
               </View>
             ) : null}
             {item.played ? (
@@ -255,9 +264,9 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
       {showTitle ? (
         <>
           <View style={{ height: dp(8) }} />
-          <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{item.name}</Text>
+          <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{name}</Text>
           <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>
-            {item.year !== null ? String(item.year) : ''}
+            {series ? episodeLine(item) : item.year !== null ? String(item.year) : ''}
           </Text>
         </>
       ) : null}

@@ -5,7 +5,7 @@
  * and backups. Settings are always read whole, changed, and sent back whole (nothing else on the
  * server is touched).
  */
-import { api } from './jellyfin';
+import { api, findOutIfOld } from './jellyfin';
 import { compareVersions } from './admin';
 
 export interface ServerInfo {
@@ -57,7 +57,7 @@ function parse(t: string): any {
 function fail(code: number, body: string): never {
   const o = parse(body);
   const msg = (o && (s(o, 'message') || s(o, 'title'))) ||
-    (body && body.length < 200 && !body.trimStart().startsWith('<') ? body : '');
+    ((b => (b && b.length < 200 && !b.startsWith('<') ? b : ''))(body.trim().replace(/^"|"$/g, '')));
   throw new Error(
     msg.trim() ||
       (code === 401 || code === 403
@@ -80,6 +80,10 @@ async function send(method: string, path: string, body?: unknown): Promise<strin
   const [code, text] = await api.raw(method, path, body, 30000);
   if (code < 200 || code > 299) fail(code, text);
   return text;
+}
+/** A change to a user, at the address since Jellyfin 10.9 or else the one before */
+async function sendUser(path: string, oldPath: string, body: unknown) {
+  await send('POST', (await findOutIfOld().catch(() => false)) ? oldPath : path, body);
 }
 
 export const full = {
@@ -126,13 +130,15 @@ export const full = {
     await send('POST', `/Users/${enc(id)}/Policy`, policy);
   },
   async renameUser(u: AdminUser, name: string) {
-    await send('POST', `/Users/${enc(u.id)}`, { ...u.raw, Name: name.trim() });
+    await sendUser(`/Users?userId=${enc(u.id)}`, `/Users/${enc(u.id)}`, { ...u.raw, Name: name.trim() });
   },
-  /** New password ("" = no password) */
-  async setPassword(id: string, password: string) {
-    // Clear the old one first (works without knowing it), then set the new one
-    await send('POST', `/Users/${enc(id)}/Password`, { ResetPassword: true }).catch(() => {});
-    if (password) await send('POST', `/Users/${enc(id)}/Password`, { CurrentPw: '', NewPw: password, ResetPassword: false });
+  /**
+   * New password ("" = no password; not possible for an admin). For your own account Jellyfin
+   * wants the current one too, for other people's it doesn't (Android 2.5.5).
+   */
+  async setPassword(id: string, password: string, current = '') {
+    await sendUser(`/Users/Password?userId=${enc(id)}`, `/Users/${enc(id)}/Password`,
+      password ? { CurrentPw: current, NewPw: password, ResetPassword: false } : { ResetPassword: true });
   },
   async removeUserPicture(id: string) {
     let [code, text] = await api.raw('DELETE', `/UserImage?userId=${enc(id)}`);

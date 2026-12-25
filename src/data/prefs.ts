@@ -43,6 +43,16 @@ interface Values {
   profiles: Profile[] | null;
   /** Server messages already shown, per profile */
   seenMessages: Record<string, string[]>;
+  /** The address of a server older than Jellyfin 10.9, when the signed-in one is */
+  oldServer: string | null;
+  /** Size, place and colour of the subtitles on this TV (JSON) */
+  subLook: string | null;
+  /** A second subtitle language to show with every title (null = none), e.g. "ger" */
+  secondSubLang: string | null;
+  /** The second subtitle picked for one film or series: its language, or "off" */
+  secondSubFor: Record<string, string>;
+  /** How many seconds each screensaver picture stays */
+  saverSeconds: number;
 }
 
 /** One saved sign-in ("Who's watching?") */
@@ -81,6 +91,11 @@ const defaults: Values = {
   seriesSub: {},
   profiles: null,
   seenMessages: {},
+  oldServer: null,
+  subLook: null,
+  secondSubLang: null,
+  secondSubFor: {},
+  saverSeconds: 5,
 };
 
 const KEY = 'phoenixa.prefs';
@@ -157,6 +172,28 @@ class PrefsImpl {
   setSeriesSub(seriesId: string, lang: string) { values.seriesSub = { ...values.seriesSub, [seriesId]: lang }; save(); }
 
   /** Server messages already shown to the active profile (null = never checked) */
+  get subLook(): string | null { return values.subLook ?? null; }
+  set subLook(v: string | null) { values.subLook = v; save(); }
+  get secondSubLang(): string | null { return values.secondSubLang ?? null; }
+  set secondSubLang(v: string | null) { values.secondSubLang = v; save(); }
+  secondSubFor(id: string): string | null { return (values.secondSubFor ?? {})[id] ?? null; }
+  setSecondSubFor(id: string, v: string) {
+    const all = { ...(values.secondSubFor ?? {}), [id]: v };
+    // (Only the newest few hundred are kept)
+    const keys = Object.keys(all);
+    if (keys.length > 300) delete all[keys[0]];
+    values.secondSubFor = all;
+    save();
+  }
+  /** The screensaver picture times offered; one saved from an earlier list becomes the nearest */
+  readonly saverTimes = [3, 5, 7, 9, 11, 13, 15, 17, 19, 20];
+  get saverSeconds(): number {
+    const s = Number(values.saverSeconds) || 5;
+    return this.saverTimes.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a));
+  }
+  set saverSeconds(v: number) { values.saverSeconds = v; save(); }
+  get oldServer(): string | null { return values.oldServer ?? null; }
+  set oldServer(v: string | null) { values.oldServer = v; save(); }
   seenMessages(): string[] | null { return values.seenMessages[this.activeKey ?? ''] ?? null; }
   saveSeenMessages(ids: string[]) { values.seenMessages = { ...values.seenMessages, [this.activeKey ?? '']: ids.slice(-60) }; save(); }
 

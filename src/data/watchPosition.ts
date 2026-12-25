@@ -190,7 +190,7 @@ async function settle(m: Mark) {
 
 /** What the server saved about a title for this user */
 async function watchState(id: string) {
-  const u = (await api.getObj(`/Users/${api.userId}/Items/${id}`))?.UserData ?? {};
+  const u = (await api.getObj(`/Items/${id}?userId=${api.userId}`))?.UserData ?? {};
   const d = typeof u.LastPlayedDate === 'string' ? Date.parse(u.LastPlayedDate.slice(0, 19) + 'Z') : NaN;
   return { positionTicks: Number(u.PlaybackPositionTicks ?? 0), played: !!u.Played, lastPlayedAt: isNaN(d) ? 0 : d };
 }
@@ -201,13 +201,8 @@ export async function setPosition(id: string, ticks: number, watchedAt: number) 
     PlaybackPositionTicks: Math.round(ticks), Played: false,
     LastPlayedDate: new Date(watchedAt).toISOString().slice(0, 19) + 'Z',
   };
-  try {
-    await api.call('POST', `/UserItems/${id}/UserData?userId=${api.userId}`, body);
-  } catch (e) {
-    // Older servers have it at another address
-    if (!(e instanceof ApiException) || (e.code !== 404 && e.code !== 405)) throw e;
-    await api.call('POST', `/Users/${api.userId}/Items/${id}/UserData`, body);
-  }
+  // (An older server's address is found by api.call itself)
+  await api.call('POST', `/UserItems/${id}/UserData?userId=${api.userId}`, body);
 }
 
 // Marked watched / not watched by hand anywhere: the position kept here no longer counts

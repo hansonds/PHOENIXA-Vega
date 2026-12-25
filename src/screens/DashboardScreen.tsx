@@ -8,7 +8,7 @@
 import React, { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View, findNodeHandle } from 'react-native';
 import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-native-kepler';
-import { api } from '../data/jellyfin';
+import { api, userImageUrl } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
 import {
   ActivityEntry, DeviceEntry, NowPlaying, ServerUser, TorviaAdminInfo, admin, ago, compareVersions, exact, parseUtc,
@@ -516,6 +516,28 @@ function TextRow({ title, value, placeholder = '', password = false, onChange }:
   return <NovaTextField value={value} onChangeText={onChange} label={title} placeholder={placeholder} password={password} returnKeyType="done" />;
 }
 
+/** A port number, typed (one step at a time would take thousands of presses) */
+function PortRow({ title, value, onChange }: { title: string; value: number; onChange: (v: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const port = (s: string) => {
+    const n = Number(s);
+    return s && Number.isInteger(n) && n >= 1 && n <= 65535 ? n : null;
+  };
+  useEffect(() => {
+    if (port(text) !== null && port(text) !== value) setText(String(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <NovaTextField value={text} label={title} returnKeyType="done"
+      onChangeText={s => {
+        const d = s.replace(/[^0-9]/g, '').slice(0, 5);
+        setText(d);
+        const p = port(d);
+        if (p !== null) onChange(p);
+      }} />
+  );
+}
+
 /**
  * A big text box (custom CSS, the login message). A card to land on first: OK starts typing,
  * Back stops, so the remote never gets stuck in it.
@@ -836,6 +858,9 @@ class Cfg {
   }
   list(k: string) {
     return Array.isArray(this.o[k]) ? this.o[k].join(', ') : '';
+  }
+  has(k: string) {
+    return Object.prototype.hasOwnProperty.call(this.o, k);
   }
   set(k: string, v: unknown) {
     this.o[k] = v;
@@ -1170,7 +1195,8 @@ function DevicesTab() {
         : (
           <List gap={6}>
             <Note notice={notice} />
-            {list.map(d => <DeviceRow key={d.id} d={d} mine={d.id === myId} onRename={() => setRenaming(d)} onRemove={() => setRemoving(d)} />)}
+            {/* (One device can be listed once for each person who used it) */}
+            {list.map((d, i) => <DeviceRow key={d.id + '|' + i} d={d} mine={d.id === myId} onRename={() => setRenaming(d)} onRemove={() => setRemoving(d)} />)}
           </List>
         )}
       {removing ? (
@@ -1314,7 +1340,7 @@ function UserAvatar({ u, size }: { u: AdminUser; size: number }) {
     <View style={{ width: dp(size), height: dp(size), borderRadius: dp(size / 2), overflow: 'hidden', backgroundColor: P.accent, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={[size > 60 ? NovaType.Title : NovaType.Section, { color: P.onFocus }]}>{u.name.slice(0, 1).toUpperCase()}</Text>
       {u.imageTag ? (
-        <NetImage uri={`${api.server}/Users/${u.id}/Images/Primary?maxWidth=300&quality=90&tag=${u.imageTag}`}
+        <NetImage uri={userImageUrl(api.server, u.id, u.imageTag)}
           style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       ) : null}
     </View>
@@ -1355,6 +1381,9 @@ function UserEditor({ u, libs, onClose, onChanged }: { u: AdminUser; libs: Virtu
   const [original, setOriginal] = useState(() => JSON.stringify(u.raw.Policy ?? {}));
   const [name, setName] = useState(u.name);
   const [newPass, setNewPass] = useState('');
+  const [oldPass, setOldPass] = useState('');
+  // (Name, picture and password: the answer is shown right there, not at the end of the page)
+  const pst = useStatus();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [clearPass, setClearPass] = useState(false);
   useBack(true, onClose);
@@ -1390,7 +1419,7 @@ function UserEditor({ u, libs, onClose, onChanged }: { u: AdminUser; libs: Virtu
                   <View style={{ height: dp(10) }} />
                   <Buttons>
                     <NovaButton text="Remove picture" icon="delete_outline" compact
-                      onPress={() => st.act('Picture removed.', () => full.removeUserPicture(u.id), pictureChanged)} />
+                      onPress={() => pst.act('Picture removed.', () => full.removeUserPicture(u.id), pictureChanged)} />
                   </Buttons>
                 </>
               ) : null}
@@ -1401,23 +1430,33 @@ function UserEditor({ u, libs, onClose, onChanged }: { u: AdminUser; libs: Virtu
             <View style={{ flex: 1 }}><TextRow title="Name" value={name} onChange={v => setName(v.slice(0, 60))} /></View>
             <View style={{ width: dp(10) }} />
             <NovaButton text="Rename" icon="edit" onPress={() => {
-              if (name.trim() && name !== u.name) st.act(`Renamed to ${name}.`, () => full.renameUser(u, name), onChanged);
+              if (name.trim() && name !== u.name) pst.act(`Renamed to ${name}.`, () => full.renameUser(u, name), onChanged);
             }} />
           </View>
           <View style={{ height: dp(16) }} />
+          {/* (Jellyfin asks for the current one when it's your own, and an admin must have a password) */}
+          {me ? (
+            <>
+              <NovaTextField value={oldPass} onChangeText={setOldPass} label="Your current password" password />
+              <View style={{ height: dp(10) }} />
+            </>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
             <View style={{ flex: 1 }}>
-              <NovaTextField value={newPass} onChangeText={setNewPass} label="New password" password placeholder="Empty = no password" returnKeyType="done" />
+              <NovaTextField value={newPass} onChangeText={setNewPass} label="New password" password placeholder={u.isAdmin ? '' : 'Empty = no password'} returnKeyType="done" />
             </View>
             <View style={{ width: dp(10) }} />
-            <NovaButton text={newPass ? 'Set password' : 'Remove password'} icon="lock" onPress={() => {
-              if (!newPass) setClearPass(true);
-              else {
+            <NovaButton text={!newPass && !u.isAdmin ? 'Remove password' : 'Set password'} icon="lock" onPress={() => {
+              if (newPass) {
                 const pw = newPass;
-                st.act('Password changed.', () => full.setPassword(u.id, pw), () => { setNewPass(''); onChanged(); });
-              }
+                const cur = oldPass;
+                pst.act(`Password changed. ${me ? 'Your' : 'Their'} other devices have to sign in again.`, () => full.setPassword(u.id, pw, cur),
+                  () => { setNewPass(''); setOldPass(''); onChanged(); });
+              } else if (u.isAdmin) pst.setNote({ text: 'Type the new password first.', ok: false });
+              else setClearPass(true);
             }} />
           </View>
+          <StatusLine st={pst} />
         </Panel>
 
         <Label text="What they may do" />
@@ -1476,7 +1515,7 @@ function UserEditor({ u, libs, onClose, onChanged }: { u: AdminUser; libs: Virtu
       </Section>
       {clearPass ? (
         <Ask title={`Remove ${u.name}'s password?`} body={`Anyone who can reach the server can then sign in as ${u.name} without a password.`} confirmText="Remove" icon="lock"
-          onConfirm={() => { setClearPass(false); st.act('Password removed.', () => full.setPassword(u.id, ''), onChanged); }}
+          onConfirm={() => { setClearPass(false); pst.act('Password removed.', () => full.setPassword(u.id, ''), onChanged); }}
           onDismiss={() => setClearPass(false)} />
       ) : null}
       {confirmDelete ? (
@@ -1975,7 +2014,9 @@ function PlaybackSection() {
           <NumberRow title="Encoding threads" desc="0 = automatic" value={Math.max(0, c.int('EncodingThreadCount', -1))} step={1} min={0} max={64}
             show={v => (v === 0 ? 'Auto' : String(v))} onChange={v => c.set('EncodingThreadCount', v === 0 ? -1 : v)} />
           <ChoiceRow title="Quality / speed" desc="Slower gives better quality at the same size"
-            options={[['', 'Auto'], ['veryfast', 'Very fast'], ['faster', 'Faster'], ['fast', 'Fast'], ['medium', 'Medium'], ['slow', 'Slow']]}
+            // ("auto" since Jellyfin 10.10, empty before)
+            options={[[c.str('EncoderPreset') === '' ? '' : 'auto', 'Auto'], ['ultrafast', 'Ultra fast'], ['superfast', 'Super fast'], ['veryfast', 'Very fast'],
+              ['faster', 'Faster'], ['fast', 'Fast'], ['medium', 'Medium'], ['slow', 'Slow'], ['slower', 'Slower'], ['veryslow', 'Very slow']]}
             value={c.str('EncoderPreset')} onChange={v => c.set('EncoderPreset', v)} />
           <TextRow title="Transcoding folder" value={c.str('TranscodingTempPath')} placeholder="Default" onChange={v => c.set('TranscodingTempPath', v)} />
         </>
@@ -2189,7 +2230,10 @@ function ServerSettingsSection() {
           <TextRow title="Language for titles and stories" value={c.str('PreferredMetadataLanguage')} placeholder="en" onChange={v => c.set('PreferredMetadataLanguage', v.trim())} />
           <TextRow title="Country (for ratings)" value={c.str('MetadataCountryCode')} placeholder="IN" onChange={v => c.set('MetadataCountryCode', v.trim().toUpperCase())} />
           <ToggleRow title="Quick Connect" desc="Sign in TVs and other devices with a 6-digit code" checked={c.bool('QuickConnectAvailable')} onChange={v => c.set('QuickConnectAvailable', v)} />
-          <ToggleRow title="Group movies into collections" desc="Show box sets instead of each movie in the library" checked={c.bool('EnableGroupingIntoCollections')} onChange={v => c.set('EnableGroupingIntoCollections', v)} />
+          {/* (Two settings since Jellyfin 10.11, one before) */}
+          {c.has('EnableGroupingIntoCollections') ? <ToggleRow title="Group movies into collections" desc="Show box sets instead of each movie in the library" checked={c.bool('EnableGroupingIntoCollections')} onChange={v => c.set('EnableGroupingIntoCollections', v)} /> : null}
+          {c.has('EnableGroupingMoviesIntoCollections') ? <ToggleRow title="Group movies into collections" desc="Show box sets instead of each movie in the library" checked={c.bool('EnableGroupingMoviesIntoCollections')} onChange={v => c.set('EnableGroupingMoviesIntoCollections', v)} /> : null}
+          {c.has('EnableGroupingShowsIntoCollections') ? <ToggleRow title="Group shows into collections" desc="Show box sets instead of each show in the library" checked={c.bool('EnableGroupingShowsIntoCollections')} onChange={v => c.set('EnableGroupingShowsIntoCollections', v)} /> : null}
           <ToggleRow title="Specials inside their seasons" desc="Show special episodes where they aired" checked={c.bool('DisplaySpecialsWithinSeasons')} onChange={v => c.set('DisplaySpecialsWithinSeasons', v)} />
           <ToggleRow title="Folder view" desc="Let people browse plain folders as well" checked={c.bool('EnableFolderView')} onChange={v => c.set('EnableFolderView', v)} />
           <NumberRow title="Wait before scanning a changed folder" desc="Seconds after a file changes" value={c.int('LibraryMonitorDelay', 60)} step={10} min={0} max={600}
@@ -2220,12 +2264,12 @@ function NetworkSection() {
         <>
           <ToggleRow title="Remote access" desc="Allow connections from outside your home network" checked={c.bool('EnableRemoteAccess')} onChange={v => c.set('EnableRemoteAccess', v)} />
           <TextRow title="Base URL" value={c.str('BaseUrl')} placeholder="(none)" onChange={v => c.set('BaseUrl', v.trim())} />
-          <NumberRow title="HTTP port (local)" value={c.int('InternalHttpPort', 8096)} step={1} min={1} max={65535} onChange={v => c.set('InternalHttpPort', v)} />
-          <NumberRow title="HTTP port (public)" value={c.int('PublicHttpPort', 8096)} step={1} min={1} max={65535} onChange={v => c.set('PublicHttpPort', v)} />
+          <PortRow title="HTTP port (local)" value={c.int('InternalHttpPort', 8096)} onChange={v => c.set('InternalHttpPort', v)} />
+          <PortRow title="HTTP port (public)" value={c.int('PublicHttpPort', 8096)} onChange={v => c.set('PublicHttpPort', v)} />
           <ToggleRow title="HTTPS" desc="Needs a certificate set on the server" checked={c.bool('EnableHttps')} onChange={v => c.set('EnableHttps', v)} />
           <ToggleRow title="Require HTTPS" desc="Refuse plain HTTP from outside" checked={c.bool('RequireHttps')} onChange={v => c.set('RequireHttps', v)} />
-          <NumberRow title="HTTPS port (local)" value={c.int('InternalHttpsPort', 8920)} step={1} min={1} max={65535} onChange={v => c.set('InternalHttpsPort', v)} />
-          <NumberRow title="HTTPS port (public)" value={c.int('PublicHttpsPort', 8920)} step={1} min={1} max={65535} onChange={v => c.set('PublicHttpsPort', v)} />
+          <PortRow title="HTTPS port (local)" value={c.int('InternalHttpsPort', 8920)} onChange={v => c.set('InternalHttpsPort', v)} />
+          <PortRow title="HTTPS port (public)" value={c.int('PublicHttpsPort', 8920)} onChange={v => c.set('PublicHttpsPort', v)} />
           <ToggleRow title="IPv6" checked={c.bool('EnableIPv6')} onChange={v => c.set('EnableIPv6', v)} />
           <TextRow title="Local networks (comma separated)" value={c.list('LocalNetworkSubnets')} placeholder="192.168.1.0/24" onChange={v => c.setList('LocalNetworkSubnets', v)} />
           <TextRow title="Known proxies (comma separated)" value={c.list('KnownProxies')} placeholder="127.0.0.1" onChange={v => c.setList('KnownProxies', v)} />

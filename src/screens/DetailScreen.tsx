@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, ScrollView, Text, View } from 'react-native';
 import { WatchPosition } from '../data/watchPosition';
+import { RemoteSubs } from '../data/remoteSubs';
 import { api } from '../data/jellyfin';
 import { Lang } from '../data/lang';
 import {
@@ -157,7 +158,8 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
     credits.push(`Ends at ${clockText(new Date(Date.now() + remainingMs))}`);
   }
 
-  const cast = it.people.filter(p => p.type === 'Actor' || p.type === 'GuestStar');
+  // (The same person in the same role can be listed twice)
+  const cast = it.people.filter((p, i, all) => (p.type === 'Actor' || p.type === 'GuestStar') && all.findIndex(q => q.id === p.id && q.role === p.role) === i);
   const prog = progress(it);
   const epW = Math.trunc(UiScale.landscapeWidth * 1.15);
 
@@ -201,7 +203,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
             <View style={{ height: dp(16) }} />
             <MetaRow item={it} showEpisode={false} showQuality={false} />
             <View style={{ height: dp(10) }} />
-            <QualityChips item={it} />
+            <QualityChips item={it} source={it.mediaSources[srcIdx]} />
             {it.genres.length ? (
               <View style={{ flexDirection: 'row', columnGap: dp(8), marginTop: dp(12) }}>
                 {it.genres.slice(0, 5).map(g => <GlassChip key={g} text={g} />)}
@@ -429,6 +431,8 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
           onAdded={added => {
             // Show it in the list and choose it for playback
             api.item(it.id).then(setItem).catch(() => {});
+            // Every track may have a new number now: keep the chosen sound on the same one (Android 2.5.9)
+            setAudioSel(a => RemoteSubs.renumber(a, RemoteSubs.streamsBefore, RemoteSubs.streamsNow));
             setSubSel(added.index);
             Lang.rememberSubtitle(added.language, false, it.seriesId);
             lastSheet.current = 'subs';

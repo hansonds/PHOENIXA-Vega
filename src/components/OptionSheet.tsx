@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { useBack } from '../nav/back';
@@ -33,11 +33,19 @@ export function OptionSheet({ title, options, onSelect, onDismiss }: {
 }
 
 /** Right-side picker (audio, subtitles, speed). Keeps the highlight inside until you pick or press Back. */
-export function SidePanel({ title, width, options, onSelect, opaque = false }: {
+export function SidePanel({ title, detail, header, empty, width, options, onSelect, opaque = false, preferHeader = false }: {
   title: string;
+  /** A line under the title */
+  detail?: string;
+  /** Above the list, so it's there however long the list is */
+  header?: ReactNode;
+  /** Instead of "No tracks available" */
+  empty?: string;
   width: number;
   options: SheetOption[];
   onSelect: (i: number) => void;
+  /** The header takes the highlight first (nothing in the list is chosen) */
+  preferHeader?: boolean;
   /** OptionSheet: 0.95 → 0.99; player panels: 0.90 → 0.98 */
   opaque?: boolean;
 }) {
@@ -59,15 +67,17 @@ export function SidePanel({ title, width, options, onSelect, opaque = false }: {
       }}
     >
       <Text style={[NovaType.Title, { color: P.text }]}>{title}</Text>
+      {detail ? <Text style={[NovaType.Label, { color: P.textDim, marginTop: dp(6) }]}>{detail}</Text> : null}
       <View style={{ height: dp(18) }} />
-      {options.length === 0 ? <Text style={[NovaType.Body, { color: P.textDim }]}>No tracks available</Text> : null}
+      {header ? <View style={{ marginBottom: dp(14) }}>{header}</View> : null}
+      {options.length === 0 ? <Text style={[NovaType.Body, { color: P.textDim }]}>{empty ?? 'No tracks available'}</Text> : null}
       {/* Room around the rows (the highlighted one grows a little): its edges are never cut off */}
       <ScrollView
         style={{ marginHorizontal: -dp(10), marginTop: -dp(6) }}
         contentContainerStyle={{ rowGap: dp(8), paddingHorizontal: dp(10), paddingTop: dp(6), paddingBottom: dp(20) }}
       >
         {options.map((o, i) => (
-          <OptionRow key={i} label={o.label} detail={o.detail} selected={o.selected} preferred={i === first} onPress={() => onSelect(i)} />
+          <OptionRow key={i} label={o.label} detail={o.detail} selected={o.selected} preferred={!preferHeader && i === first} onPress={() => onSelect(i)} />
         ))}
       </ScrollView>
     </TVFocusGuideView>

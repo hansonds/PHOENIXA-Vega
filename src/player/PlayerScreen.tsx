@@ -4,8 +4,9 @@ import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-nat
 import { KeplerCaptionsView, KeplerVideoSurfaceView, TextTrack, VideoPlayer, W3CMediaTurboModule } from '@amazon-devices/react-native-w3cmedia';
 import { ApiException, ExternalSub, PlaybackSource, api, playback } from '../data/jellyfin';
 import { Lang } from '../data/lang';
+import { RemoteSubs } from '../data/remoteSubs';
 import { WatchPosition, setPosition as writePosition } from '../data/watchPosition';
-import { Item, PlaySelection, episodeLabel, isEpisode } from '../data/models';
+import { Item, MediaStreamInfo, PlaySelection, episodeLabel, isEpisode } from '../data/models';
 import { prefs } from '../data/prefs';
 import { useBack } from '../nav/back';
 import { nav } from '../nav/navigator';
@@ -20,6 +21,7 @@ import { PauseScreensaver } from './PauseScreensaver';
 import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
 import { isDts, isUnplayableAudio, tooHeavy } from './deviceProfile';
+import { Adjusting, Cue, SUB_COLOURS, SubAdjustBox, SubLook, SubtitleLayer, cuesAt, loadCues, stepSubtitle } from './SubtitleLayer';
 import { pendingSelection } from './launcher';
 import { SubtitleSearch } from '../components/SubtitleSearch';
 import { SyncPlay, SyncTarget, sameId, useSyncPlay } from '../syncplay/syncplay';
@@ -43,7 +45,7 @@ function testItem(): Item {
     backdropTag: null, backdropItemId: null, logoTag: null, logoItemId: null, thumbTag: null, thumbItemId: null, seriesId: null,
     seriesName: null, seriesPrimaryTag: null, seasonId: null, indexNumber: null, parentIndexNumber: null, childCount: null,
     playbackPositionTicks: 0, playedPercentage: null, played: false, isFavorite: false, unplayedCount: null, collectionType: null,
-    people: [], taglines: [], studios: [], streams: [], premiereDate: null, endDate: null, locations: [], mediaSources: [],
+    people: [], taglines: [], studios: [], streams: [], premiereDate: null, endDate: null, locations: [], mediaSources: [], path: null,
     extraType: null, remoteTrailers: [],
   };
 }
@@ -104,6 +106,8 @@ interface Current {
   retries: number;
   /** Watch together: load and wait, the group starts together */
   paused: boolean;
+  /** Set up again while paused (another sound, a retry): stays paused (Android 2.5.3) */
+  hold?: boolean;
   n: number;
 }
 
@@ -131,8 +135,9 @@ export function PlayerScreen({ itemId, startTicks, sync = false, active }: { ite
         cur={cur}
         active={active}
         onNext={next => once(cur.n) && setCur(c => ({ itemId: next.id, startTicks: 0, sel: null, failedAudio: [], retries: 0, paused: false, n: c.n + 1 }))}
-        onRestart={(ticks, sel, failedAudio, retries) =>
-          once(cur.n) && setCur(c => ({ itemId: c.itemId, startTicks: ticks, sel, failedAudio, retries, paused: false, n: c.n + 1 }))}
+        // Set up again (another sound, a retry): a paused video stays paused (Android 2.5.3)
+        onRestart={(ticks, sel, failedAudio, retries, paused = false) =>
+          once(cur.n) && setCur(c => ({ itemId: c.itemId, startTicks: ticks, sel, failedAudio, retries, paused: false, hold: paused && !sync, n: c.n + 1 }))}
         onSyncLoad={(id, ticks) => once(cur.n) && setCur(c => ({ itemId: id, startTicks: ticks, sel: null, failedAudio: [], retries: 0, paused: true, n: c.n + 1 }))}
         onExit={() => {
           if (!once(cur.n)) return;
@@ -144,7 +149,10 @@ export function PlayerScreen({ itemId, startTicks, sync = false, active }: { ite
   );
 }
 
-type Panel = 'none' | 'subs' | 'audio' | 'speed' | 'quick' | 'subsearch';
+type Panel = 'none' | 'subs' | 'audio' | 'speed' | 'quick' | 'subsearch' | 'second' | 'look' | 'secondsearch';
+
+/** A second subtitle just downloaded: picked when the player has set the video up again */
+let secondHint: { itemId: string; index: number } | null = null;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const FIT_LABELS = ['Fit to screen', 'Zoom to fill', 'Stretch'];
 const FIT_MODES: Array<'fit' | 'fill' | 'strech'> = ['fit', 'fill', 'strech'];
@@ -155,7 +163,7 @@ function PlayerSession({
   cur: Current;
   active: boolean;
   onNext: (next: Item) => void;
-  onRestart: (ticks: number, sel: PlaySelection, failedAudio: number[], retries: number) => void;
+  onRestart: (ticks: number, sel: PlaySelection, failedAudio: number[], retries: number, paused?: boolean) => void;
   onSyncLoad: (itemId: string, startTicks: number) => void;
   onExit: () => void;
 }) {
@@ -200,6 +208,23 @@ function PlayerSession({
   const [nextEpisode, setNextEpisode] = useState<Item | null>(null);
   const [audioIndex, setAudioIndex] = useState<number | null>(null);
   const [subIndex, setSubIndex] = useState<number>(-1);
+  // ---- Subtitles drawn by PHOENIXA (two at once; size, place and colour; Android 2.6.0) ----
+  /** The first subtitle's lines (null: the player's own subtitles show it) */
+  const [firstCues, setFirstCues] = useState<Cue[] | null>(null);
+  const [secondIndex, setSecondIndex] = useState<number | null>(null);
+  const [secondCues, setSecondCues] = useState<Cue[] | null>(null);
+  const [subLines, setSubLines] = useState<[string | null, string | null]>([null, null]);
+  /** Which subtitle the arrows move and resize now (0 = none) */
+  const [adjusting, setAdjusting] = useState<Adjusting>(0);
+  // The spinner only for a real wait: changing the sound stops the picture for a blink (Android 2.6.0)
+  const [waiting, setWaiting] = useState(false);
+  const [, setLookTick] = useState(0);
+  const adjustingRef = useRef<Adjusting>(0);
+  const adjustOk = useRef(false);
+  adjustingRef.current = adjusting;
+  const subHeights = useRef({ one: 0, two: 0, all: 0 });
+  /** The very track picked as second (a language can be there more than once) */
+  const secondPick = useRef<number | null>(null);
   const [seekFlash, setSeekFlash] = useState(0);
   const [scrub, setScrub] = useState<number | null>(null); // ms, while holding ◀ ▶ on the seek bar
   const lastInput = useRef(Date.now());
@@ -481,7 +506,7 @@ function PlayerSession({
         const alt = others.find(x => Lang.same(x.language, stream.language)) ?? others[0];
         onRestart(Math.max(pos, cur.startTicks), { mediaSourceId: s.mediaSourceId, audioIndex: alt.index, subtitleIndex: subRef.current }, [
           ...cur.failedAudio, stream.index,
-        ], cur.retries);
+        ], cur.retries, !!v?.paused && !wantPlay.current);
         return;
       }
     }
@@ -513,7 +538,7 @@ function PlayerSession({
       setTimeout(() => {
         if (disposed.current) return;
         onRestart(Math.max(pos, cur.startTicks), { mediaSourceId: s.mediaSourceId, audioIndex: audioRef.current, subtitleIndex: subRef.current },
-          cur.failedAudio, cur.retries + 1);
+          cur.failedAudio, cur.retries + 1, !wantPlay.current);
       }, 1500);
       return;
     }
@@ -567,6 +592,20 @@ function PlayerSession({
         applyAudio(audioRef.current);
         applySubs(subRef.current);
         syncState(false);
+      }, 300);
+      return;
+    }
+    if (cur.hold) {
+      // Was paused before it was set up again: stays paused where it was
+      wantPlay.current = false;
+      v.pause();
+      if (!started.current) {
+        started.current = true;
+        report('start', true);
+      }
+      setTimeout(() => {
+        applyAudio(audioRef.current);
+        applySubs(subRef.current);
       }, 300);
       return;
     }
@@ -668,6 +707,7 @@ function PlayerSession({
   };
 
   const applySubs = (want: number) => {
+    subWant.current = want;
     const v = video.current;
     if (!v) return;
     const ours = new Set(subTracks.current.values());
@@ -679,11 +719,33 @@ function PlayerSession({
         if (idx !== want) t.mode = 'disabled';
       });
       const t = subTracks.current.get(want);
-      if (t) t.mode = 'showing';
+      // (Already drawn by PHOENIXA: the player's own stays off, nothing blinks)
+      if (t) t.mode = drawnFor.current === want ? 'disabled' : 'showing';
     } catch {
       // ignore
     }
+    if (drawnFor.current === want && want >= 0) return;
+    // Drawn by PHOENIXA when its lines can be read; until then (or if not) the player shows it
+    drawnFor.current = -1;
+    setFirstCues(null);
+    const url = srcRef.current?.subs.find(x => x.index === want)?.url;
+    if (want >= 0 && url) {
+      loadCues(url).then(c => {
+        if (!c || disposed.current || subWant.current !== want) return;
+        try {
+          const n = subTracks.current.get(want);
+          if (n) n.mode = 'disabled';
+        } catch {
+          // ignore
+        }
+        drawnFor.current = want;
+        setFirstCues(c);
+      });
+    }
   };
+  const subWant = useRef(-1);
+  /** The subtitle PHOENIXA is drawing itself now (-1 = none) */
+  const drawnFor = useRef(-1);
 
   // Audio tracks of the file can arrive after playback starts
   useEffect(() => {
@@ -692,6 +754,131 @@ function PlayerSession({
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+
+  // ---------- second subtitle ----------
+  /** A film remembers its own choice, a series one for all its episodes */
+  const secondKey = () => (item ? item.seriesId ?? item.id : null);
+  /** Text subtitles that can be the second one: all but the one shown first */
+  const secondChoices = () => (srcRef.current?.subs ?? []).filter(x => x.index !== subIndex);
+  /** Subtitles of this video that are pictures (Blu-ray, DVD): they can't be the second one */
+  const secondPictures = () => (srcRef.current?.streams ?? []).filter(s => s.type === 'Subtitle' && !s.isTextSubtitle && s.index !== subIndex);
+  const chooseSecond = (index: number | null, remember: boolean) => {
+    setSecondIndex(index);
+    setSecondCues(null);
+    if (remember) {
+      secondPick.current = index;
+      const k = secondKey();
+      const lang = index === null ? 'off' : srcRef.current?.subs.find(x => x.index === index)?.language ?? '?';
+      if (k) prefs.setSecondSubFor(k, lang);
+    }
+    const url = index === null ? null : srcRef.current?.subs.find(x => x.index === index)?.url;
+    if (url) {
+      loadCues(url).then(c => {
+        if (!disposed.current) setSecondCues(c);
+        if (!c && !disposed.current) setToast("Couldn't read that subtitle");
+      });
+    }
+  };
+  // Once the tracks are known (and after every change to the first): the second one that belongs to this title
+  useEffect(() => {
+    const s = srcRef.current;
+    const k = secondKey();
+    if (!s || !k || !ready) return;
+    if (subIndex < 0) {
+      // (Only next to a first subtitle)
+      if (secondIndex !== null) chooseSecond(null, false);
+      return;
+    }
+    const hint = secondHint && secondHint.itemId === cur.itemId ? secondHint.index : null;
+    if (hint !== null) {
+      secondHint = null;
+      secondPick.current = hint;
+    }
+    const want = prefs.secondSubFor(k) ?? prefs.secondSubLang ?? 'off';
+    const list = want === 'off' ? [] : secondChoices();
+    const same = list.filter(x => (want === '?' ? !x.language : Lang.same(x.language, want)));
+    const pick = same.find(x => x.index === secondPick.current)
+      ?? same.find(x => !s.streams.find(st => st.index === x.index)?.isForced) ?? same[0];
+    const idx = pick ? pick.index : null;
+    if (idx !== secondIndex) chooseSecond(idx, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, subIndex, item?.id]);
+
+  // The lines of both subtitles, at the video's time
+  useEffect(() => {
+    if (!firstCues && !secondCues) {
+      setSubLines([null, null]);
+      return;
+    }
+    const t = setInterval(() => {
+      const v = video.current;
+      if (!v) return;
+      const now = v.currentTime;
+      const a = cuesAt(firstCues, now);
+      const b = secondIndex !== null ? cuesAt(secondCues, now) : null;
+      setSubLines(l => (l[0] === a && l[1] === b ? l : [a, b]));
+    }, 150);
+    return () => clearInterval(t);
+  }, [firstCues, secondCues, secondIndex]);
+
+  /**
+   * Some sounds can't be played on some TVs, and the player then waits for them without an error
+   * (Android 2.6.0): begin again on the spot, then go back to the sound before.
+   */
+  const soundWatch = useRef<ReturnType<typeof setInterval> | null>(null);
+  const watchSound = (chosen: MediaStreamInfo, before: MediaStreamInfo) => {
+    if (soundWatch.current) clearInterval(soundWatch.current);
+    const id = cur.itemId;
+    let stuck = 0;
+    let again = false;
+    let n = 0;
+    let last = video.current?.currentTime ?? 0;
+    soundWatch.current = setInterval(() => {
+      const v = video.current;
+      const done = () => {
+        if (soundWatch.current) clearInterval(soundWatch.current);
+        soundWatch.current = null;
+      };
+      if (!v || disposed.current || cur.itemId !== id || ++n > 40) return done();
+      const now = v.currentTime;
+      stuck = wantPlay.current && !v.paused && now === last ? stuck + 1 : 0;
+      last = now;
+      if (stuck < 7) return;
+      stuck = 0;
+      if (!again) {
+        again = true;
+        try {
+          v.currentTime = now;
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      setToast(`This TV can't play that sound (${Lang.label(chosen)[0]}). Back to ${Lang.label(before)[0]}.`);
+      setAudioIndex(before.index);
+      applyAudio(before.index);
+      done();
+    }, 500);
+  };
+  useEffect(() => () => {
+    if (soundWatch.current) clearInterval(soundWatch.current);
+  }, []);
+
+  useEffect(() => {
+    if (!buffering) {
+      setWaiting(false);
+      return;
+    }
+    const t = setTimeout(() => setWaiting(true), 400);
+    return () => clearTimeout(t);
+  }, [buffering]);
+
+  const stopAdjust = () => {
+    adjustOk.current = false;
+    if (!adjustingRef.current) return;
+    setAdjusting(0);
+    SubLook.save();
+  };
 
   // ---------- position ticker & progress loop ----------
   useEffect(() => {
@@ -898,6 +1085,24 @@ function PlayerSession({
     }
     lastInput.current = Date.now();
     setInputTick(x => x + 1);
+    // Subtitles being placed: the arrows move and resize them, OK ends it
+    if (adjustingRef.current) {
+      const w = adjustingRef.current as 1 | 2;
+      // (Only an OK pressed while placing ends it: letting go of the OK that chose "Move" is not one)
+      if (e.eventType === 'select') {
+        if (e.eventKeyAction === 0) adjustOk.current = true;
+        else if (adjustOk.current) {
+          adjustOk.current = false;
+          stopAdjust();
+        }
+        return;
+      }
+      if (e.eventKeyAction !== 0) return;
+      if (e.eventType === 'up' || e.eventType === 'down') stepSubtitle(w, e.eventType === 'up', subHeights.current);
+      else if (e.eventType === 'left') SubLook.resize(w === 2, 1 / 1.05);
+      else if (e.eventType === 'right') SubLook.resize(w === 2, 1.05);
+      return;
+    }
     if (e.eventKeyAction !== 0) return;
     const st = stateRef.current;
     if (st.error) return;
@@ -952,17 +1157,22 @@ function PlayerSession({
     // Menus keep the remote's highlight (the player doesn't take it back)
     if (!active || syncSheet) return;
     if (error) requestFocus(goBackRef, 80);
+    else if (adjusting) requestFocus(rootRef, 60);
     else if (panel !== 'none') return; // the panel focuses its selected row
     else if (overlay) requestFocus(playRef, 60);
     else requestFocus(rootRef, 60);
-  }, [overlay, panel, error, active, ready, syncSheet]);
+  }, [overlay, panel, error, active, ready, syncSheet, adjusting]);
 
   useEffect(() => {
     if (error) setOverlay(true);
   }, [error]);
 
   useBack(active, () => {
-    if (panel === 'subsearch') return; // the search panel handles Back itself
+    if (adjustingRef.current) {
+      stopAdjust();
+      return;
+    }
+    if (panel === 'subsearch' || panel === 'secondsearch') return; // the search panel handles Back itself
     if (panel !== 'none') setPanel('none');
     else if (showInfo) setShowInfo(false);
     else if (overlay && !error) setOverlay(false);
@@ -1010,7 +1220,8 @@ function PlayerSession({
           />
           <KeplerCaptionsView
             style={StyleSheet.absoluteFill}
-            show={subIndex >= 0}
+            // (Drawn by PHOENIXA instead when its lines could be read)
+            show={subIndex >= 0 && !firstCues}
             onCaptionViewCreated={onCaptionCreated}
             onCaptionViewDestroyed={(h: string) => {
               video.current?.clearCaptionViewHandle(h);
@@ -1023,9 +1234,10 @@ function PlayerSession({
       {/* Catches OK when the controls are hidden */}
       <Pressable
         ref={rootRef}
-        focusable={!overlay && panel === 'none' && !error}
+        focusable={(!overlay && panel === 'none' && !error) || adjusting !== 0}
         style={StyleSheet.absoluteFill}
         onPress={() => {
+          if (adjustingRef.current) return; // (OK ends the placing, on release)
           togglePlay();
           setOverlay(true);
         }}
@@ -1033,7 +1245,17 @@ function PlayerSession({
         <View />
       </Pressable>
 
-      {buffering && !error ? (
+      <SubtitleLayer
+        first={subIndex >= 0 && firstCues ? subLines[0] : null}
+        second={subIndex >= 0 && secondIndex !== null ? subLines[1] : null}
+        secondOn={secondIndex !== null}
+        apart={!firstCues}
+        adjusting={adjusting}
+        onHeights={h => (subHeights.current = h)}
+      />
+      {adjusting ? <SubAdjustBox which={adjusting as 1 | 2} two={secondIndex !== null} /> : null}
+
+      {waiting && !error ? (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
           <View style={{ width: dp(90), height: dp(90) }}>
             <NovaLoader />
@@ -1051,7 +1273,7 @@ function PlayerSession({
 
       {!overlay && seekFlash > 0 ? <SeekToast trigger={seekFlash} position={position} duration={duration} /> : null}
 
-      {overlay && !error ? (
+      {overlay && !error && !adjusting ? (
         <Overlay
           item={item}
           showInfo={showInfo}
@@ -1076,6 +1298,31 @@ function PlayerSession({
         />
       ) : null}
 
+      {panel === 'secondsearch' && item ? (
+        <SubtitleSearch
+          itemId={item.id}
+          mediaSourceId={src?.mediaSourceId ?? null}
+          onBack={() => setPanel('second')}
+          onAdded={added => {
+            // Downloaded as the second one: the first stays as it is (every track may have a new number)
+            const k = secondKey();
+            if (k) prefs.setSecondSubFor(k, added.language ?? '?');
+            secondHint = { itemId: cur.itemId, index: added.index };
+            setPanel('none');
+            setToast('Second subtitle added');
+            const v = video.current;
+            const pos = (v?.currentTime ?? 0) * 10000000;
+            const old = RemoteSubs.streamsBefore;
+            const now = RemoteSubs.streamsNow;
+            onRestart(Math.max(pos, 0), {
+              mediaSourceId: src?.mediaSourceId ?? null,
+              audioIndex: RemoteSubs.renumber(audioRef.current, old, now),
+              subtitleIndex: RemoteSubs.renumber(subRef.current, old, now),
+            }, cur.failedAudio, cur.retries, !wantPlay.current);
+          }}
+        />
+      ) : null}
+
       {panel === 'subsearch' && item ? (
         <SubtitleSearch
           itemId={item.id}
@@ -1088,11 +1335,16 @@ function PlayerSession({
             setToast('Subtitles added');
             const v = video.current;
             const pos = (v?.currentTime ?? 0) * 10000000;
-            onRestart(Math.max(pos, 0), { mediaSourceId: src?.mediaSourceId ?? null, audioIndex: audioRef.current, subtitleIndex: added.index },
-              cur.failedAudio, cur.retries);
+            // (Every track may have a new number now: the sound stays on the same one)
+            onRestart(Math.max(pos, 0), {
+              mediaSourceId: src?.mediaSourceId ?? null,
+              audioIndex: RemoteSubs.renumber(audioRef.current, RemoteSubs.streamsBefore, RemoteSubs.streamsNow),
+              subtitleIndex: added.index,
+            },
+              cur.failedAudio, cur.retries, !wantPlay.current);
           }}
         />
-      ) : panel !== 'none' ? (
+      ) : panel !== 'none' && panel !== 'secondsearch' ? (
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', justifyContent: 'flex-end' }]}>
           {panel === 'quick' ? (
             <SidePanel
@@ -1121,16 +1373,123 @@ function PlayerSession({
               })}
               onSelect={i => {
                 const a = audioStreams[i];
+                const before = audioStreams.find(x => x.index === audioIndex) ?? null;
                 setAudioIndex(a.index);
                 applyAudio(a.index);
+                if (before && before.index !== a.index) watchSound(a, before);
                 Lang.rememberAudio(a.language, item?.seriesId ?? null);
                 setPanel('none');
+              }}
+            />
+          ) : panel === 'second' ? (
+            subIndex < 0 ? (
+              <SidePanel
+                title="Second subtitle"
+                detail="Subtitles are off. Turn on the first one, then come back here for the second."
+                width={400}
+                options={[{ label: 'Choose the first subtitle', detail: '', selected: false }]}
+                onSelect={() => setPanel('subs')}
+              />
+            ) : (
+              <SidePanel
+                title="Second subtitle"
+                detail="Shown together with the first one"
+                width={400}
+                // (First, so it's seen: pictures can't be added, or there's nothing else)
+                header={secondPictures().length || !secondChoices().length ? (
+                  <View style={{ borderRadius: dp(14), backgroundColor: alpha(Fixed.gold, 0.12), borderWidth: dp(1), borderColor: alpha(Fixed.gold, 0.4), padding: dp(14) }}>
+                    <Text style={[NovaType.Label, { color: P.text }]}>
+                      {secondPictures().length
+                        ? "Some subtitles of this video can't be added as the second one: they are pictures, not text."
+                        : 'This video has no other subtitle to add.'}
+                    </Text>
+                    {item && cur.itemId !== PLAYER_TEST_ID ? (
+                      <Text style={[NovaType.Button, { color: Fixed.gold, marginTop: dp(6) }]}>To add another one, search online below  ›</Text>
+                    ) : null}
+                  </View>
+                ) : undefined}
+                options={[
+                  { label: 'Off', detail: '', selected: secondIndex === null },
+                  ...secondChoices().map(x => {
+                    const st = src?.streams.find(s => s.index === x.index);
+                    const [l, d] = st ? Lang.label(st) : [x.title, ''];
+                    return { label: l, detail: d, selected: x.index === secondIndex };
+                  }),
+                  ...secondPictures().map(s => {
+                    const [l, d] = Lang.label(s);
+                    return { label: l, detail: [d, "Can't be added"].filter(Boolean).join(' · '), selected: false };
+                  }),
+                  ...(cur.itemId !== PLAYER_TEST_ID ? [{ label: '🔍  Find another online', detail: 'Malayalam, English and more', selected: false }] : []),
+                ]}
+                onSelect={i => {
+                  const choices = secondChoices();
+                  const pics = secondPictures().length;
+                  if (i === 0) chooseSecond(null, true);
+                  else if (i <= choices.length) chooseSecond(choices[i - 1].index, true);
+                  else if (i <= choices.length + pics) return; // (pictures: shown, so it's clear they were seen)
+                  else {
+                    setPanel('secondsearch');
+                    return;
+                  }
+                  setPanel('none');
+                }}
+              />
+            )
+          ) : panel === 'look' ? (
+            <SidePanel
+              title="Subtitle look"
+              detail="For every video on this TV"
+              width={400}
+              options={[
+                { label: secondIndex !== null ? 'Move and resize the first' : 'Move and resize', detail: 'With the arrows on the remote', selected: false },
+                ...(secondIndex !== null ? [
+                  { label: 'Move and resize the second', detail: 'With the arrows on the remote', selected: false },
+                  { label: 'Place', detail: SubLook.together ? 'Both together' : 'Apart, one at the top', selected: false },
+                ] : []),
+                { label: secondIndex !== null ? 'Colour of the first' : 'Colour', detail: SUB_COLOURS[SubLook.v.colour1][0], selected: false },
+                ...(secondIndex !== null ? [{ label: 'Colour of the second', detail: SUB_COLOURS[SubLook.v.colour2][0], selected: false }] : []),
+                { label: 'Back to normal', detail: 'Size, place and colour', selected: false },
+              ]}
+              onSelect={i => {
+                const two = secondIndex !== null;
+                const rows: Array<() => void> = [
+                  () => {
+                    setPanel('none');
+                    setShowInfo(false);
+                    setOverlay(false);
+                    setAdjusting(1);
+                  },
+                  ...(two ? [
+                    () => {
+                      setPanel('none');
+                      setShowInfo(false);
+                      setOverlay(false);
+                      setAdjusting(2);
+                    },
+                    () => SubLook.toggleTogether(),
+                  ] : []),
+                  () => SubLook.nextColour(false),
+                  ...(two ? [() => SubLook.nextColour(true)] : []),
+                  () => SubLook.reset(),
+                ];
+                rows[i]?.();
+                setLookTick(x => x + 1);
               }}
             />
           ) : (
             <SidePanel
               title="Subtitles"
               width={400}
+              // A second one next to the first, and how they look: always there, so they can be found
+              header={subStreams.length > 1 || subIndex >= 0 ? (
+                <View style={{ flexDirection: 'row', columnGap: dp(8) }}>
+                  <PanelButton label="Second subtitle" detail={secondIndex === null ? 'Off' : (() => {
+                    const st = src?.streams.find(s => s.index === secondIndex);
+                    return st ? Lang.label(st)[0] : 'On';
+                  })()} onPress={() => setPanel('second')} />
+                  <PanelButton label="Appearance" detail="Size, place, colour" onPress={() => setPanel('look')} />
+                </View>
+              ) : undefined}
               options={[
                 // Missing your language? Search the internet (server's OpenSubtitles plugin)
                 ...(cur.itemId !== PLAYER_TEST_ID ? [{ label: '🔍  Find subtitles online', detail: 'Malayalam, English and more', selected: false }] : []),
@@ -1462,3 +1821,18 @@ function SeekToast({ trigger, position, duration }: { trigger: number; position:
   );
 }
 
+
+/** One of the two boxes at the top of the Subtitles panel */
+function PanelButton({ label, detail, onPress }: { label: string; detail: string; onPress: () => void }) {
+  const P = usePalette();
+  return (
+    <FocusSurface onPress={onPress} radius={14} focusedScale={1.02} glow={false} style={{ flex: 1 }}>
+      {focused => (
+        <View style={{ paddingHorizontal: dp(14), paddingVertical: dp(10), backgroundColor: focused ? alpha(P.accent, 0.2) : '#FFFFFF14' }}>
+          <Text numberOfLines={1} style={[NovaType.Button, { color: P.text }]}>{label}</Text>
+          <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textDim }]}>{detail}</Text>
+        </View>
+      )}
+    </FocusSurface>
+  );
+}

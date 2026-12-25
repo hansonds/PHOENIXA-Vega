@@ -3,7 +3,7 @@
  * Used by the player and by the movie / episode page. Ported from Android PHOENIXA (data/RemoteSubs.kt).
  */
 import { api } from './jellyfin';
-import { MediaStreamInfo, sourceSubs } from './models';
+import { MediaStreamInfo } from './models';
 
 export interface RemoteSub {
   id: string;
@@ -21,6 +21,8 @@ const NOT_ALLOWED =
   "Your account isn't allowed to download subtitles. The server owner can turn on \"Allow subtitle management\" for you (Dashboard → Users).";
 
 const delay = (ms: number) => new Promise<void>(r => setTimeout(() => r(), ms));
+
+const same = (s: MediaStreamInfo) => [s.type, s.isExternal, s.language, s.title, s.displayTitle, s.codec].join('|');
 
 export const RemoteSubs = {
   /** Results (best first), or an error message */
@@ -64,17 +66,38 @@ export const RemoteSubs = {
    * Has the server download it and waits until it's part of the video.
    * Returns [the new subtitle stream, null] or [null, error message].
    */
+  /** All tracks before and after the last download (every track can get a new number) */
+  streamsBefore: [] as MediaStreamInfo[],
+  streamsNow: [] as MediaStreamInfo[],
+
+  /** The number track [index] of [old] has in [now] (Jellyfin gives new numbers when a subtitle file is added) */
+  renumber(index: number | null, old: MediaStreamInfo[], now: MediaStreamInfo[]): number | null {
+    if (index === null || index < 0) return index;
+    const s = old.find(x => x.index === index);
+    if (!s) return index;
+    // Tracks inside the file keep their order; files next to it are found by what they are
+    const like = (x: MediaStreamInfo) => x.type === s.type && x.isExternal === s.isExternal && (!s.isExternal || same(x) === same(s));
+    const was = old.filter(like).indexOf(s);
+    return now.filter(like)[was]?.index ?? index;
+  },
+
   async download(itemId: string, mediaSourceId: string | null, sub: RemoteSub): Promise<[MediaStreamInfo | null, string | null]> {
-    const subsOf = async () => {
+    const streamsOf = async () => {
       try {
         const it = await api.item(itemId);
         const src = it.mediaSources.find(m => m.id === mediaSourceId) ?? it.mediaSources[0];
-        return src ? sourceSubs(src) : [];
+        return src ? src.streams : [];
       } catch {
         return null;
       }
     };
-    const before = new Set((await subsOf())?.map(s => s.index) ?? []);
+    const old = (await streamsOf()) ?? [];
+    const count = (l: MediaStreamInfo[]) => {
+      const m = new Map<string, number>();
+      l.filter(s => s.type === 'Subtitle' && s.isExternal).forEach(s => m.set(same(s), (m.get(same(s)) ?? 0) + 1));
+      return m;
+    };
+    const before = count(old);
     let code: number;
     try {
       [code] = await api.raw('POST', `/Items/${itemId}/RemoteSearch/Subtitles/${encodeURIComponent(sub.id)}`);
@@ -86,10 +109,18 @@ export const RemoteSubs = {
     // The server adds it to the video in the background: wait for it to show up (up to ~20 s)
     for (let i = 0; i < 20; i++) {
       await delay(1000);
-      const now = await subsOf();
-      if (!now) continue;
-      const added = now.filter(s => !before.has(s.index)).sort((a, b) => b.index - a.index)[0];
-      if (added) return [added, null];
+      const all = await streamsOf();
+      if (!all) continue;
+      // (Not by number: a new file gets the first number and moves all the others up; Android 2.5.9)
+      const now = all.filter(s => s.type === 'Subtitle' && s.isExternal);
+      const groups = new Map<string, MediaStreamInfo[]>();
+      now.forEach(s => groups.set(same(s), [...(groups.get(same(s)) ?? []), s]));
+      const grew = [...groups.entries()].find(([k, l]) => l.length > (before.get(k) ?? 0));
+      if (grew) {
+        RemoteSubs.streamsBefore = old;
+        RemoteSubs.streamsNow = all;
+        return [grew[1][grew[1].length - 1], null];
+      }
     }
     return [null, 'Downloaded, but the server is still adding it. Try again in a minute.'];
   },

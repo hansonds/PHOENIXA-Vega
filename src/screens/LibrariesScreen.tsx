@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { FlatList, Image, Text, View } from 'react-native';
+import { News } from '../data/news';
 import { api } from '../data/jellyfin';
 import { Library } from '../data/models';
 import { nav, useNav } from '../nav/navigator';
@@ -40,6 +41,19 @@ export function LibrariesScreen() {
         .catch(() => setFailed(true));
     }
   }, []);
+  // Something was added on the server: a new library or changed picture shows too (Android 2.6.0)
+  const [, setTick] = useState(0);
+  useEffect(
+    () => News.subscribe(() => {
+      api.libraries()
+        .then(l => {
+          nav.libraries = l;
+          setTick(x => x + 1);
+        })
+        .catch(() => {});
+    }),
+    [],
+  );
   const libs = nav.libraries.filter(l => ['movies', 'tvshows', 'boxsets', null, 'homevideos'].includes(l.collectionType));
 
   const tiles: Tile[] = [

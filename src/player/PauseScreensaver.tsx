@@ -8,12 +8,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 import { api } from '../data/jellyfin';
 import { Item } from '../data/models';
+import { prefs } from '../data/prefs';
 import { TitleOrLogo } from '../components/TitleOrLogo';
 import { useBack } from '../nav/back';
 import { dp } from '../theme/scale';
 
 /** How long each picture stays, and how long one fades into the next */
-const HOLD_MS = 5000;
+/** How long each picture stays: chosen in Settings (read when the screensaver opens) */
+const holdMs = () => prefs.saverSeconds * 1000;
 const FADE_MS = 900;
 /** Vega sticks have little memory next to the video: smaller pictures, like Android on low-memory sticks */
 const WIDTH = 1280;
@@ -32,6 +34,7 @@ async function ready(item: Item): Promise<void> {
 }
 
 export function PauseScreensaver({ onClose }: { onClose: () => void }) {
+  const [hold] = useState(holdMs);
   // Back closes it too (back to the paused video, not out of the player)
   useBack(true, onClose);
   const show = useRef(new Animated.Value(0)).current;
@@ -69,7 +72,7 @@ export function PauseScreensaver({ onClose }: { onClose: () => void }) {
           const slide = { item: list[next], n };
           setSlides(s => [...s.slice(-1), slide]);
           step();
-        }, Math.max(0, HOLD_MS - (Date.now() - started)));
+        }, Math.max(0, hold - (Date.now() - started)));
       };
       step();
     })();
@@ -77,11 +80,11 @@ export function PauseScreensaver({ onClose }: { onClose: () => void }) {
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [show]);
+  }, [show, hold]);
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: show, backgroundColor: '#000000' }]}>
-      {slides.map(s => <Slide key={s.n} item={s.item} />)}
+      {slides.map(s => <Slide key={s.n} item={s.item} hold={hold} />)}
       {/* PHOENIXA's logo (bird above the name), straight on the picture: no shade behind it */}
       <Image
         source={LOGO_SAVER}
@@ -92,14 +95,14 @@ export function PauseScreensaver({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Slide({ item }: { item: Item }) {
+function Slide({ item, hold }: { item: Item; hold: number }) {
   // Fades in over the one before it, and drifts slowly closer (gentle "Ken Burns" motion)
   const fade = useRef(new Animated.Value(0)).current;
   const zoom = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     Animated.timing(fade, { toValue: 1, duration: FADE_MS, useNativeDriver: true }).start();
-    Animated.timing(zoom, { toValue: 1.08, duration: HOLD_MS + FADE_MS * 2, easing: Easing.linear, useNativeDriver: true }).start();
-  }, [fade, zoom]);
+    Animated.timing(zoom, { toValue: 1.08, duration: hold + FADE_MS * 2, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [fade, zoom, hold]);
   const url = api.backdrop(item, WIDTH);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>

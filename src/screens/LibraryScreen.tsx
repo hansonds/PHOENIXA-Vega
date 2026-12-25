@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { News } from '../data/news';
 import { api } from '../data/jellyfin';
 import { Item, Library } from '../data/models';
 import { nav } from '../nav/navigator';
@@ -32,10 +33,9 @@ export function LibraryScreen({ lib, active = true }: { lib: Library; active?: b
   // Coming back to this page (from a title or the player): titles added or removed since are loaded
   // (at the same place); otherwise only fresh watched ticks and progress, quietly
   const wasActive = useRef(active);
-  useEffect(() => {
-    const back = active && !wasActive.current;
-    wasActive.current = active;
-    if (!back || itemsRef.current.length === 0) return;
+  /** Titles added or removed since are loaded (at the same place); otherwise only fresh ticks and progress */
+  const freshen = () => {
+    if (itemsRef.current.length === 0) return;
     const g = gen.current;
     (async () => {
       try {
@@ -71,8 +71,17 @@ export function LibraryScreen({ lib, active = true }: { lib: Library; active?: b
         // keep what's shown
       }
     })();
+  };
+  useEffect(() => {
+    const back = active && !wasActive.current;
+    wasActive.current = active;
+    if (back) freshen();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
+  // A new title on the server: shown at once, without losing your place (Android 2.6.0)
+  const freshenRef = useRef(freshen);
+  freshenRef.current = freshen;
+  useEffect(() => News.subscribe(() => freshenRef.current()), []);
   const gen = useRef(0);
 
   const loadMore = useCallback(async (reset: boolean) => {

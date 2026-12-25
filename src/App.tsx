@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View, AppState } from 'react-native';
 import { FocusManager, HWEvent, useHideSplashScreenCallback, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api } from './data/jellyfin';
 import { Profile, loadPrefs, prefs, profileKey } from './data/prefs';
 import { WatchPosition } from './data/watchPosition';
+import { News } from './data/news';
 import { checkAv1 } from './player/deviceProfile';
 import { ServerMessages } from './data/serverMessages';
 import { ServerMessageBanner } from './components/ServerMessageBanner';
@@ -51,10 +52,18 @@ export function App() {
       hideSplash();
     })();
     const stopMessages = ServerMessages.watch();
+    // TV: while Home or a library is on the screen, look every minute for newly added titles
+    const stopNews = News.watch(() => ['Home', 'Libraries', 'Lib'].includes(nav.current.kind));
     const stopBack = installBackHandler();
+    // Back in the app: send positions that are still waiting (does nothing when there are none)
+    const appState = AppState.addEventListener('change', s => {
+      if (s === 'active') WatchPosition.sync();
+    });
     return () => {
       stopMessages();
+      stopNews();
       stopBack();
+      appState.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
