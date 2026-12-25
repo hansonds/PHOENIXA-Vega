@@ -366,7 +366,11 @@ function PlayerSession({
           if (t && Math.abs((video.current?.currentTime ?? 0) * 1000 - t.ms) < 2500) seekingTo.current = null;
           syncState(false);
         });
-        on('canplay', () => syncState(false));
+        on('canplay', () => {
+          // Ready but waiting on purpose (paused, or the group hasn't started): no spinner over the picture
+          if (!wantPlay.current) setBuffering(false);
+          syncState(false);
+        });
         on('playing', () => {
           setBuffering(false);
           setPlaying(true);
