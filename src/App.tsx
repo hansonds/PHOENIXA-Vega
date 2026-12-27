@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View, AppState } from 'react-native';
+import { Animated, StyleSheet, View, AppState, Text as RNText } from 'react-native';
+import { Pressable } from '@amazon-devices/react-native-kepler';
 import { FocusManager, HWEvent, useHideSplashScreenCallback, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api } from './data/jellyfin';
 import { onLanguage, refreshLanguage } from './i18n';
@@ -85,7 +86,9 @@ export function App() {
   if (!ready) return <View style={{ flex: 1, backgroundColor: '#181012' }} />;
   return (
     <ThemedBackground>
-      <Screens key={langKey} />
+      <Guard>
+        <Screens key={langKey} />
+      </Guard>
       <VoiceRouter />
       {/* Watch together: its menu and its short messages */}
       <SyncPlaySheet />
@@ -94,6 +97,44 @@ export function App() {
       <ServerMessageBanner />
     </ThemedBackground>
   );
+}
+
+/**
+ * A page that breaks while drawing shows what went wrong (kept for Settings → crash report) instead of closing
+ * PHOENIXA, and OK goes back to Home.
+ */
+class Guard extends React.Component<{ children: React.ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(e: any) {
+    return { error: `${String(e?.message ?? e)}\n${String(e?.stack ?? '').split('\n').slice(0, 6).join('\n')}` };
+  }
+  componentDidCatch(e: any) {
+    try {
+      prefs.lastCrashVersion = APP_VERSION;
+      prefs.lastCrash = `${String(e?.message ?? e)}\n${String(e?.stack ?? '').slice(0, 4000)}`;
+    } catch {
+      // ignore
+    }
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 }}>
+        <RNText style={{ color: '#FFFFFF', fontSize: 26, marginBottom: 12 }}>Something went wrong</RNText>
+        <RNText style={{ color: '#FFFFFFAA', fontSize: 15, marginBottom: 24, maxWidth: 900 }}>{this.state.error}</RNText>
+        <Pressable
+          hasTVPreferredFocus
+          onPress={() => {
+            this.setState({ error: null });
+            if (api.isLoggedIn) nav.reset({ kind: 'Home' });
+          }}
+          style={({ focused }: any) => ({ paddingHorizontal: 28, paddingVertical: 12, borderRadius: 24, backgroundColor: focused ? '#FFFFFF' : '#FFFFFF33' })}
+        >
+          {({ focused }: any) => <RNText style={{ color: focused ? '#000000' : '#FFFFFF', fontSize: 18 }}>Go to Home</RNText>}
+        </Pressable>
+      </View>
+    );
+  }
 }
 
 /** Page background with the two soft glows (top-right and bottom-left) */

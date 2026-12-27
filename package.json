@@ -1,6 +1,6 @@
 {
   "name": "phoenixa-vega",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": true,
   "description": "PHOENIXA, a cinematic Jellyfin client for Fire TV devices running Vega OS",
   "author": "Hanson (phoenicx.org)",
