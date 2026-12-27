@@ -1,5 +1,6 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleProp, View, ViewStyle } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Image, StyleProp, View, ViewStyle } from 'react-native';
+import { POOKKALAM, SHAPES, SPRITES } from './sprites';
 import { Text } from '../components/Text';
 import { dp } from '../theme/scale';
 import { NovaType, alpha, usePalette } from '../theme/theme';
@@ -13,36 +14,6 @@ import { Fest, Season, greetingIn } from './season';
  */
 const DATA: any = require('./seasons.json');
 
-/**
- * The system SVG library, loaded only when a decoration is drawn. If this TV doesn't have it (or it fails),
- * PHOENIXA still opens and works: the festival shows only its greeting.
- */
-let SVG: any;
-function svg(): any {
-  if (SVG === undefined) {
-    try {
-      SVG = require('@amazon-devices/react-native-svg');
-      if (!SVG?.Svg && !SVG?.default) SVG = null;
-    } catch {
-      SVG = null;
-    }
-  }
-  return SVG;
-}
-const El = (name: string) => (props: any) => {
-  const m = svg();
-  const C = m?.[name];
-  return C ? React.createElement(C, props) : null;
-};
-const Circle = El('Circle');
-const G = El('G');
-const Line = El('Line');
-const Path = El('Path');
-const Rect = El('Rect');
-const Defs = El('Defs');
-const RadialGradient = El('RadialGradient');
-const Stop = El('Stop');
-
 const FPS = 15; // Fire TV Sticks: enough to look alive, light on the JS thread
 
 function rnd(i: number, j: number) {
@@ -52,42 +23,55 @@ function rnd(i: number, j: number) {
 const wrap = (a: number, b: number) => ((a % b) + b) % b;
 const num = (o: any, k: string, other = 0): number => (typeof o?.[k] === 'number' ? o[k] : other);
 
-/** One little picture of seasons.json, in its own box units */
-const Sprite = memo(function Sprite({ name, color }: { name: string; color: string }) {
-  const shapes: any[] = DATA.sprites[name] ?? [];
+
+// ---- Little drawing pieces (Views and pictures: no SVG library is needed on the TV) ----
+
+/** A straight line from (x1, y1) to (x2, y2) */
+function line(key: number, x1: number, y1: number, x2: number, y2: number, color: string, width: number, opacity = 1) {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (len < 0.5 || opacity <= 0.01) return null;
+  const ang = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
   return (
-    <>
-      {shapes.map((s, i) => {
-        const c = s.f === '$' ? color : s.f;
-        const o = typeof s.o === 'number' ? s.o : 1;
-        if (Array.isArray(s.c)) return <Circle key={i} cx={s.c[0]} cy={s.c[1]} r={s.c[2]} fill={c} opacity={o} />;
-        const st = typeof s.s === 'number' ? s.s : 0;
-        return st > 0
-          ? <Path key={i} d={s.d} fill="none" stroke={c} strokeWidth={st} strokeLinecap="round" strokeLinejoin="round" opacity={o} />
-          : <Path key={i} d={s.d} fill={c} opacity={o} />;
-      })}
-    </>
+    <View key={key} style={{
+      position: 'absolute', left: (x1 + x2) / 2 - len / 2, top: (y1 + y2) / 2 - width / 2, width: len, height: width,
+      borderRadius: width / 2, backgroundColor: color, opacity: Math.min(1, opacity), transform: [{ rotate: `${ang.toFixed(1)}deg` }],
+    }} />
   );
-});
+}
+
+/** A white picture (star, glow, dot) coloured [color], centred on (x, y) */
+function shape(key: number, src: any, x: number, y: number, w: number, h: number, color: string, opacity = 1) {
+  if (opacity <= 0.01 || w < 0.5) return null;
+  return (
+    <Image key={key} source={src} fadeDuration={0} style={{
+      position: 'absolute', left: x - w / 2, top: y - h / 2, width: w, height: h, tintColor: color, opacity: Math.min(1, opacity),
+    }} />
+  );
+}
 
 class Art {
   out: React.ReactNode[] = [];
   private k = 0;
   constructor(private layers: any[], private d: number, private light: boolean, public day: number) {}
 
+  /** One picture of seasons.json, [width] wide, its point (ax, ay) at (x, y), turned [rot] degrees */
   private img(name: string, color: string, width: number, x: number, y: number,
     o = 1, rot = 0, ax = 0.5, ay = 0.5, sx = 1, sy = 1) {
-    const box = DATA.box[name] ?? [100, 100];
-    const z = Math.max(2, width) / box[0];
-    const w = box[0] * z;
-    const h = box[1] * z;
+    const src = SPRITES[`${name}|${color.toLowerCase()}`];
     const op = Math.min(1, Math.max(0, o));
-    if (op <= 0.01) return;
+    if (!src || op <= 0.01) return;
+    const box = DATA.box[name] ?? [100, 100];
+    const w = Math.max(2, width);
+    const h = (box[1] * w) / box[0];
+    const tr: any[] = [];
+    if (rot) tr.push({ rotate: `${rot.toFixed(1)}deg` });
+    if (sx !== 1) tr.push({ scaleX: sx });
+    if (sy !== 1) tr.push({ scaleY: sy });
     this.out.push(
-      <G key={this.k++} opacity={op}
-        transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(${(-w * ax).toFixed(1)} ${(-h * ay).toFixed(1)}) scale(${z.toFixed(4)})`}>
-        <Sprite name={name} color={color} />
-      </G>,
+      <Image key={this.k++} source={src} fadeDuration={0} style={{
+        position: 'absolute', left: x - w * ax, top: y - h * ay, width: w, height: h, opacity: op,
+        transform: tr.length ? tr : undefined, transformOrigin: `${ax * 100}% ${ay * 100}%`,
+      }} />,
     );
   }
 
@@ -147,9 +131,13 @@ class Art {
     const drop = num(l, 'drop') * d;
     const n = Math.max(1, Math.round(w / (num(l, 'swag') * d)));
     const sw = w / n;
-    let p = '';
-    for (let s = 0; s < n; s++) p += `M${(s * sw).toFixed(1)} 0Q${((s + 0.5) * sw).toFixed(1)} ${(2 * drop).toFixed(1)} ${((s + 1) * sw).toFixed(1)} 0`;
-    this.out.push(<Path key={this.k++} d={p} fill="none" stroke={l.wire} strokeWidth={1.4 * d} />);
+    // The wire: one swag picture stretched to each dip
+    for (let s = 0; s < n; s++) {
+      this.out.push(
+        <Image key={this.k++} source={SHAPES.swag} fadeDuration={0} resizeMode="stretch"
+          style={{ position: 'absolute', left: s * sw, top: -drop * 0.02, width: sw, height: drop * 1.04, tintColor: l.wire }} />,
+      );
+    }
     const per = l.n;
     const c: string[] = l.c;
     const name = l.s;
@@ -165,7 +153,7 @@ class Art {
         const y = 4 * u * (1 - u) * drop;
         const color = c[q++ % c.length];
         const a = lights ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.6 + q * 2.1)) : 1;
-        if (lights) this.out.push(<Circle key={this.k++} cx={x} cy={y + 3 * d} r={size * 1.3} fill={color} opacity={a * 0.28} />);
+        if (lights) this.out.push(shape(this.k++, SHAPES.dot, x, y + 3 * d, size * 2.6, size * 2.6, color, a * 0.28));
         this.img(name, color, size, x, y + (lights ? 3 * d : 0), a,
           top ? Math.atan((4 * (1 - 2 * u) * drop) / sw) * 34 + Math.sin(t * 1.4 + q) * 4 : 0, 0.5, top ? 0 : 0.5);
         if (leaf && k % 3 === 1) this.img('leafbud', '#ffffff', 7 * d, x + sw / per / 2, y, 1, Math.sin(t + q) * 5, 0.5, 0, 1, 2.2);
@@ -187,21 +175,27 @@ class Art {
       const before = this.out;
       this.out = [];
       if (wire && len > 0) {
-        this.out.push(<Line key={this.k++} x1={0} y1={0} x2={0} y2={len} stroke={wire} strokeWidth={1.3 * d} />);
+        this.out.push(line(this.k++, 0, 0, 0, len, wire, 1.3 * d));
         if (flame) {
-          this.out.push(<Line key={this.k++} x1={0} y1={len - 14 * d} x2={-z * 0.46} y2={len + z * 0.5} stroke={wire} strokeWidth={1.3 * d} />);
-          this.out.push(<Line key={this.k++} x1={0} y1={len - 14 * d} x2={z * 0.46} y2={len + z * 0.5} stroke={wire} strokeWidth={1.3 * d} />);
+          this.out.push(line(this.k++, 0, len - 14 * d, -z * 0.46, len + z * 0.5, wire, 1.3 * d));
+          this.out.push(line(this.k++, 0, len - 14 * d, z * 0.46, len + z * 0.5, wire, 1.3 * d));
         }
       }
       if (flame) {
         const f = 0.85 + 0.15 * Math.sin(t * 9 + i * 3) * Math.sin(t * 5.3 + i);
-        this.out.push(<Circle key={this.k++} cx={0} cy={len + z * 0.3} r={z * 1.1} fill="url(#seasonGlow)" opacity={f} />);
+        this.out.push(shape(this.k++, SHAPES.glow, 0, len + z * 0.3, z * 2.2, z * 2.2, '#FFBE5A', f * 0.5));
         this.img('flame', '#ffffff', z * 0.42, 0, len + z * 0.52, 1, 0, 0.5, 1, 1, f * 1.25);
       }
       this.img(e.s, e.c, z, 0, len, 1, 0, 0.5, 0);
       const inner = this.out;
       this.out = before;
-      this.out.push(<G key={this.k++} transform={`translate(${x.toFixed(1)} ${Math.min(raw, 0).toFixed(1)}) rotate(${a.toFixed(2)})`}>{inner}</G>);
+      // Turns around the point it hangs from
+      this.out.push(
+        <View key={this.k++} style={{
+          position: 'absolute', left: x, top: Math.min(raw, 0), width: 0, height: 0, overflow: 'visible',
+          transform: [{ rotate: `${a.toFixed(2)}deg` }],
+        }}>{inner}</View>,
+      );
     });
   }
 
@@ -227,17 +221,14 @@ class Art {
   private rain(l: any, w: number, h: number, t: number, dens: number) {
     const d = this.d;
     const n = Math.round(l.n * dens);
-    // Drops of about the same look share one path (one element instead of a hundred)
-    const groups: string[] = ['', '', ''];
     for (let i = 0; i < n; i++) {
       const v = (330 + 220 * rnd(i, 1)) * d;
       const len = (12 + 14 * rnd(i, 2)) * d;
       const full = h + 60 * d;
       const y = wrap(rnd(i, 3) * full + v * t, full) - 30 * d;
       const x = wrap(rnd(i, 4) * (w + 80 * d) - y * 0.12, w + 80 * d) - 20 * d;
-      groups[i % 3] += `M${x.toFixed(1)} ${y.toFixed(1)}L${(x - len * 0.12).toFixed(1)} ${(y + len).toFixed(1)}`;
+      this.out.push(line(this.k++, x, y, x - len * 0.12, y + len, l.c, (1 + rnd(i, 6) * 0.9) * d, 0.25 + 0.45 * rnd(i, 5)));
     }
-    groups.forEach((p, g) => p && this.out.push(<Path key={this.k++} d={p} stroke={l.c} strokeWidth={(1 + g * 0.4) * d} opacity={0.3 + g * 0.18} strokeLinecap="round" />));
   }
 
   private twinkle(l: any, w: number, h: number, t: number, dens: number) {
@@ -249,10 +240,7 @@ class Art {
       const y = rnd(i, 2) * h * 0.75;
       const a = Math.pow(0.5 + 0.5 * Math.sin(t * (0.8 + rnd(i, 3)) + i * 2.3), 2);
       const r = num(l, 'size') * (0.5 + 0.6 * rnd(i, 4)) * d * (0.6 + 0.4 * a);
-      const q = r * 0.13;
-      const f = (n2: number) => n2.toFixed(1);
-      const p = `M${f(x)} ${f(y - r)}Q${f(x + q)} ${f(y - q)} ${f(x + r)} ${f(y)}Q${f(x + q)} ${f(y + q)} ${f(x)} ${f(y + r)}Q${f(x - q)} ${f(y + q)} ${f(x - r)} ${f(y)}Q${f(x - q)} ${f(y - q)} ${f(x)} ${f(y - r)}Z`;
-      this.out.push(<Path key={this.k++} d={p} fill={c[i % c.length]} opacity={a * 0.95} />);
+      this.out.push(shape(this.k++, SHAPES.star4, x, y, 2 * r, 2 * r, c[i % c.length], a * 0.95));
     }
   }
 
@@ -274,86 +262,50 @@ class Art {
       if (a < 0.6) {
         const k = a / 0.6;
         const yy = h * 0.8 - (h * 0.8 - y) * (1 - (1 - k) * (1 - k));
-        this.out.push(<Line key={this.k++} x1={x} y1={yy + 20 * (1 - k) * d} x2={x} y2={yy} stroke={color} strokeWidth={1.6 * d} opacity={(0.8 - 0.4 * k) * o0} />);
+        this.out.push(line(this.k++, x, yy + 20 * (1 - k) * d, x, yy, color, 1.6 * d, (0.8 - 0.4 * k) * o0));
         continue;
       }
       const b = a - 0.6;
       if (b > 2.6) continue;
       const far = (s: number) => 1 - Math.exp(-2.6 * s);
-      const sparks = this.light ? 28 : 44;
+      // TVs: fewer sparks, each a little line
+      const sparks = this.light ? 20 : 44;
       const b0 = Math.max(0, b - 0.32);
-      let p = '';
+      const op = Math.pow(1 - b / 2.6, 0.9) * o0;
       for (let j = 0; j < sparks; j++) {
         const an = (j / sparks) * 2 * Math.PI + (j % 3) * 0.05;
         const reach = big * (j % 2 === 1 ? 1 : 0.62) * (0.9 + ((j * 7) % 5) * 0.04);
-        p += `M${(x + Math.cos(an) * far(b0) * reach).toFixed(1)} ${(y + Math.sin(an) * far(b0) * reach + 15 * b0 * b0 * d).toFixed(1)}`;
-        p += `L${(x + Math.cos(an) * far(b) * reach).toFixed(1)} ${(y + Math.sin(an) * far(b) * reach + 15 * b * b * d).toFixed(1)}`;
+        this.out.push(line(this.k++,
+          x + Math.cos(an) * far(b0) * reach, y + Math.sin(an) * far(b0) * reach + 15 * b0 * b0 * d,
+          x + Math.cos(an) * far(b) * reach, y + Math.sin(an) * far(b) * reach + 15 * b * b * d, color, 1.9 * d, op));
       }
-      this.out.push(<Path key={this.k++} d={p} stroke={color} strokeWidth={1.9 * d} opacity={Math.pow(1 - b / 2.6, 0.9) * o0} />);
     }
   }
 
-  private pookCache: React.ReactNode = null;
   private pookkalam(l: any, w: number, h: number, t: number) {
-    const r0 = num(l, 'r') * this.d;
-    if (!this.pookCache) {
-      const parts: React.ReactNode[] = [];
-      const tones = ['#fff8e6', '#d9304f', '#ffd21f', '#ff8a00', '#7a3fb0', '#fff4d6', '#3f9a4a', '#ff5c86', '#ffb800', '#c22a3a'];
-      const day = this.day;
-      for (let q = Math.max(2, day); q >= 1; q--) {
-        const r = (r0 * q) / 10;
-        const pr = (r0 / 10) * (q % 2 === 1 ? 0.92 : 0.8);
-        const col = tones[(q - 1) % 10];
-        parts.push(<Circle key={`r${q}`} cx={0} cy={0} r={r - pr * 0.35} fill={col} />);
-        const k = 6 + q * 3;
-        for (let i = 0; i < k; i++) {
-          const a = (i / k) * 2 * Math.PI + q * 0.3;
-          parts.push(<Circle key={`p${q}-${i}`} cx={Math.cos(a) * (r - pr * 0.35)} cy={Math.sin(a) * (r - pr * 0.35)} r={pr * 0.62} fill={col} />);
-        }
-      }
-      if (day >= 5) {
-        const r = (r0 * Math.min(day, 10)) / 10;
-        const petal = `M0 ${-r * 0.28}Q${r * 0.13} ${-r * 0.45} 0 ${-r * 0.68}Q${-r * 0.13} ${-r * 0.45} 0 ${-r * 0.28}Z`;
-        for (let i = 0; i < 8; i++) parts.push(<Path key={`l${i}`} d={petal} fill="#fff8e6" transform={`rotate(${i * 45})`} />);
-        parts.push(<Circle key="c1" cx={0} cy={0} r={r0 * 0.13} fill="#d9304f" />);
-        parts.push(<Circle key="c2" cx={0} cy={0} r={r0 * 0.08} fill="#ffd21f" />);
-      }
-      this.pookCache = parts;
-    }
+    // The picture is 2.1 × the carpet's radius
+    const side = 2.1 * num(l, 'r') * this.d;
+    const x = num(l, 'x') * w;
+    const y = num(l, 'y') * h;
     this.out.push(
-      <G key={this.k++} transform={`translate(${(num(l, 'x') * w).toFixed(1)} ${(num(l, 'y') * h).toFixed(1)}) rotate(${((t * 2.9) % 360).toFixed(2)})`}>
-        {this.pookCache}
-      </G>,
+      <Image key={this.k++} source={POOKKALAM[Math.min(10, Math.max(1, this.day)) - 1]} fadeDuration={0} style={{
+        position: 'absolute', left: x - side / 2, top: y - side / 2, width: side, height: side,
+        transform: [{ rotate: `${((t * 2.9) % 360).toFixed(2)}deg` }],
+      }} />,
     );
   }
 
-  /** The gold border of a Kerala saree along the top */
+  /** The gold border of a Kerala saree along the top (pieces 14 dp wide) */
   private kasavu(w: number) {
     const d = this.d;
-    const h = 15 * d;
     const st = 14 * d;
-    let zig = '';
-    for (let x = 0; x < w; x += st) zig += `M${x.toFixed(1)} ${h}L${(x + st / 2).toFixed(1)} ${(h + 6 * d).toFixed(1)}L${(x + st).toFixed(1)} ${h}`;
-    let dia = '';
-    for (let x = st / 2; x < w; x += st) {
-      dia += `M${x.toFixed(1)} ${(h - 4.4 * d).toFixed(1)}L${(x + 2.4 * d).toFixed(1)} ${(h - 2.5 * d).toFixed(1)}L${x.toFixed(1)} ${(h - 0.6 * d).toFixed(1)}L${(x - 2.4 * d).toFixed(1)} ${(h - 2.5 * d).toFixed(1)}Z`;
+    for (let x = 0; x < w; x += st) {
+      this.out.push(
+        <Image key={this.k++} source={SHAPES.kasavu} fadeDuration={0} resizeMode="stretch"
+          style={{ position: 'absolute', left: x, top: 0, width: st + 0.5, height: 21 * d }} />,
+      );
     }
-    this.out.push(
-      <G key={this.k++}>
-        <Rect x={0} y={0} width={w} height={h} fill="#f6edd8" />
-        <Rect x={0} y={h - 5 * d} width={w} height={5 * d} fill="#d8a62c" />
-        <Rect x={0} y={2 * d} width={w} height={1.4 * d} fill="#d8a62c" />
-        <Path d={zig} fill="#d8a62c" />
-        <Path d={dia} fill="#f6e2a0" />
-      </G>,
-    );
   }
-}
-
-function SvgRoot(props: any) {
-  const m = svg();
-  const C = m?.Svg ?? m?.default;
-  return C ? React.createElement(C, props) : null;
 }
 
 /** The decoration of [fest] over its parent's whole area */
@@ -374,7 +326,7 @@ export function SeasonLayer({ fest, on, day, style }: { fest: Fest; on: boolean;
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    if (!on || !svg()) {
+    if (!on) {
       setShown(0);
       return;
     }
@@ -395,17 +347,7 @@ export function SeasonLayer({ fest, on, day, style }: { fest: Fest; on: boolean;
       style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', opacity: shown }, style]}
       onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
-      {size && shown && svg() ? (
-        <SvgRoot width={size.w} height={size.h}>
-          <Defs>
-            <RadialGradient id="seasonGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#FFBE5A" stopOpacity={0.5} />
-              <Stop offset="1" stopColor="#FFBE5A" stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          {art.draw(size.w, size.h, t)}
-        </SvgRoot>
-      ) : null}
+      {size && shown ? art.draw(size.w, size.h, t) : null}
     </View>
   );
 }

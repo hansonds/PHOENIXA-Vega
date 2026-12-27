@@ -2,7 +2,7 @@ schema-version = 1
 
 [package]
 title = "PHOENIXA"
-version = "1.9.2"
+version = "1.9.3"
 id = "org.phoenicx.nova"
 icon = "@image/icon.png"
 
@@ -66,10 +66,6 @@ id = "com.amazon.gipc.uuid.*"
 # Voice search: "Alexa, search for … / play …" while PHOENIXA is open comes to PHOENIXA's Search
 [[wants.module]]
 id = "/com.amazon.kepler.media@IContentLauncher1"
-
-# Festival decorations (system SVG library). Only wanted: on a TV without it PHOENIXA still opens, with the greeting only
-[[wants.module]]
-id = "/com.amazon.kepler.svg_3@ISVG_0"
 
 [offers]
 [[offers.service]]
