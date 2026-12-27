@@ -1,6 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleProp, View, ViewStyle } from 'react-native';
-import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Rect, Stop } from '@amazon-devices/react-native-svg';
 import { Text } from '../components/Text';
 import { dp } from '../theme/scale';
 import { NovaType, alpha, usePalette } from '../theme/theme';
@@ -13,6 +12,36 @@ import { Fest, Season, greetingIn } from './season';
  * stands still, using nothing.
  */
 const DATA: any = require('./seasons.json');
+
+/**
+ * The system SVG library, loaded only when a decoration is drawn. If this TV doesn't have it (or it fails),
+ * PHOENIXA still opens and works: the festival shows only its greeting.
+ */
+let SVG: any;
+function svg(): any {
+  if (SVG === undefined) {
+    try {
+      SVG = require('@amazon-devices/react-native-svg');
+      if (!SVG?.Svg && !SVG?.default) SVG = null;
+    } catch {
+      SVG = null;
+    }
+  }
+  return SVG;
+}
+const El = (name: string) => (props: any) => {
+  const m = svg();
+  const C = m?.[name];
+  return C ? React.createElement(C, props) : null;
+};
+const Circle = El('Circle');
+const G = El('G');
+const Line = El('Line');
+const Path = El('Path');
+const Rect = El('Rect');
+const Defs = El('Defs');
+const RadialGradient = El('RadialGradient');
+const Stop = El('Stop');
 
 const FPS = 15; // Fire TV Sticks: enough to look alive, light on the JS thread
 
@@ -321,6 +350,12 @@ class Art {
   }
 }
 
+function SvgRoot(props: any) {
+  const m = svg();
+  const C = m?.Svg ?? m?.default;
+  return C ? React.createElement(C, props) : null;
+}
+
 /** The decoration of [fest] over its parent's whole area */
 export function SeasonLayer({ fest, on, day, style }: { fest: Fest; on: boolean; day?: number; style?: StyleProp<ViewStyle> }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -339,7 +374,7 @@ export function SeasonLayer({ fest, on, day, style }: { fest: Fest; on: boolean;
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    if (!on) {
+    if (!on || !svg()) {
       setShown(0);
       return;
     }
@@ -360,8 +395,8 @@ export function SeasonLayer({ fest, on, day, style }: { fest: Fest; on: boolean;
       style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', opacity: shown }, style]}
       onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
-      {size && shown ? (
-        <Svg width={size.w} height={size.h}>
+      {size && shown && svg() ? (
+        <SvgRoot width={size.w} height={size.h}>
           <Defs>
             <RadialGradient id="seasonGlow" cx="50%" cy="50%" r="50%">
               <Stop offset="0" stopColor="#FFBE5A" stopOpacity={0.5} />
@@ -369,7 +404,7 @@ export function SeasonLayer({ fest, on, day, style }: { fest: Fest; on: boolean;
             </RadialGradient>
           </Defs>
           {art.draw(size.w, size.h, t)}
-        </Svg>
+        </SvgRoot>
       ) : null}
     </View>
   );

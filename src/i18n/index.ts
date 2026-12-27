@@ -48,13 +48,13 @@ function table(code: string): Table {
       const m = /^\{(\d)\}$/.exec(p);
       if (m) {
         order.push(+m[1]);
-        return '(.+?)';
+        return '([\\s\\S]+?)';
       }
       return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }).join('');
     // Fixed text must be there too, or "{0}" alone would match everything
     if (parts.filter(p => !/^\{\d\}$/.test(p)).join('').trim().length < 2) continue;
-    shapes.push({ re: new RegExp(`^${src}$`, 's'), to: words[k], n: order.length });
+    shapes.push({ re: new RegExp(`^${src}$`), to: words[k], n: order.length });
     (shapes[shapes.length - 1] as any).order = order;
   }
   tables[code] = { code, words, shapes, seen: new Map() };
