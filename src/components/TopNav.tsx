@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, View } from 'react-native';
+import { Text } from './Text';
 import { api } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
 import { Screen, nav, useNav } from '../nav/navigator';
@@ -35,7 +36,7 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
   const [focusIndex, setFocusIndex] = useState(-1);
   const k = selected.kind;
   const inLibrary = k === 'Libraries' || k === 'Lib' || k === 'Favorites';
-  const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About' || k === 'Dashboard';
+  const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About' || k === 'Dashboard' || k === 'Seasons';
   const inAdd = k === 'Torvia' || k === 'TorviaTitle';
   const items: Array<{ text: string; icon: IconName | null; avatar?: boolean; sel: boolean; go: () => void }> = [
     { text: 'Home', icon: 'home', sel: k === 'Home', go: () => k !== 'Home' && nav.tab({ kind: 'Home' }) },

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, ScrollView, StyleSheet, Text, View, findNodeHandle } from 'react-native';
+import { Animated, AppState, ScrollView, StyleSheet, View, findNodeHandle } from 'react-native';
+import { Text } from '../components/Text';
 import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { KeplerCaptionsView, KeplerVideoSurfaceView, TextTrack, VideoPlayer, W3CMediaTurboModule } from '@amazon-devices/react-native-w3cmedia';
 import { ApiException, ExternalSub, PlaybackSource, api, playback } from '../data/jellyfin';
@@ -20,7 +21,8 @@ import { SidePanel } from '../components/OptionSheet';
 import { PauseScreensaver } from './PauseScreensaver';
 import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
-import { isDts, isUnplayableAudio, tooHeavy } from './deviceProfile';
+import { onRemotePlaystate } from '../remote/tvRemote';
+import { heavyAv1, isDts, isUnplayableAudio, tooBig, tooBigText } from './deviceProfile';
 import { Adjusting, Cue, SUB_COLOURS, SubAdjustBox, SubLook, SubtitleLayer, cuesAt, loadCues, stepSubtitle } from './SubtitleLayer';
 import { pendingSelection } from './launcher';
 import { SubtitleSearch } from '../components/SubtitleSearch';
@@ -420,7 +422,7 @@ function PlayerSession({
           }
         }
         // 4K AV1 without a decoder chip for it: say why it may stutter
-        if (vid && tooHeavy(vid.codec, vid.width, vid.height)) {
+        if (vid && heavyAv1(vid.codec, vid.width, vid.height)) {
           setToast('This is a 4K AV1 file and this TV has no AV1 chip, so it may stutter. Another version will play better.');
         }
         v.pause();
@@ -553,9 +555,11 @@ function PlayerSession({
       });
       return;
     }
-    const what = stream && isDts(stream.codec)
+    // A picture larger than this TV plays (direct play only: the server isn't asked to convert)
+    const big = vid && tooBig(vid.codec, vid.width, vid.height) ? tooBigText(vid.codec, vid.width, vid.height) + ' Choose a smaller version.' : null;
+    const what = big ?? (stream && isDts(stream.codec)
       ? 'This TV needs a soundbar or receiver that supports DTS to play this audio.'
-      : "The TV couldn't decode this file.";
+      : "The TV couldn't decode this file.");
     setError(`${what}${code}${tail}`);
   };
 
@@ -1171,6 +1175,28 @@ function PlayerSession({
     if (error) setOverlay(true);
   }, [error]);
 
+  // A phone as the remote (through the server): play / pause, skip, stop
+  const remoteRef = useRef<(c: string, d: any) => void>(() => {});
+  remoteRef.current = (c: string, d: any) => {
+    const v = video.current;
+    switch (c) {
+      case 'PlayPause': togglePlay(); break;
+      case 'Pause': if (v && !v.paused) togglePlay(); break;
+      case 'Unpause': if (v && v.paused) togglePlay(); break;
+      case 'Rewind': seekBy(-10000); break;
+      case 'FastForward': seekBy(30000); break;
+      case 'PreviousTrack': seekTo(0); break;
+      case 'Seek': if (typeof d?.SeekPositionTicks === 'number') seekTo(d.SeekPositionTicks / 10000); break;
+      case 'NextTrack': playNext(); break;
+      case 'Stop': onExit(); break;
+    }
+    setOverlay(true);
+  };
+  useEffect(() => {
+    if (!active) return;
+    return onRemotePlaystate((c, d) => remoteRef.current(c, d));
+  }, [active]);
+
   useBack(active, () => {
     if (adjustingRef.current) {
       stopAdjust();
@@ -1619,7 +1645,7 @@ function Overlay(props: {
           <View style={{ flex: 1, paddingRight: dp(48) }}>
             <Text style={[NovaType.Caption, { color: P.textFaint }]}>SYNOPSIS</Text>
             <View style={{ height: dp(12) }} />
-            <Text numberOfLines={7} style={[NovaType.Body, { fontSize: sp(17), lineHeight: sp(27), color: P.text }]}>{item.overview}</Text>
+            <Text raw numberOfLines={7} style={[NovaType.Body, { fontSize: sp(17), lineHeight: sp(27), color: P.text }]}>{item.overview}</Text>
           </View>
           <View style={{ width: dp(340) }}>
             <Text style={[NovaType.Caption, { color: P.textFaint }]}>CAST & CREW</Text>
@@ -1633,7 +1659,7 @@ function Overlay(props: {
                   </View>
                   <View style={{ width: dp(14) }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[NovaType.Label, { fontSize: sp(15), color: P.text }]}>{p.name}</Text>
+                    <Text raw style={[NovaType.Label, { fontSize: sp(15), color: P.text }]}>{p.name}</Text>
                     <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>{p.role || p.type}</Text>
                   </View>
                 </View>

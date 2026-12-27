@@ -53,6 +53,13 @@ interface Values {
   secondSubFor: Record<string, string>;
   /** How many seconds each screensaver picture stays */
   saverSeconds: number;
+  /** Language of the app ('' = the TV's own) */
+  language: string;
+  /** Whose festivals Home dresses up for ('' = off, 'auto' = not chosen yet) */
+  seasonRegion: string;
+  /** Festivals already greeted ("fest-year") and whether decorations were offered */
+  seasonSeen: string[];
+  seasonOffered: boolean;
 }
 
 /** One saved sign-in ("Who's watching?") */
@@ -96,6 +103,10 @@ const defaults: Values = {
   secondSubLang: null,
   secondSubFor: {},
   saverSeconds: 5,
+  language: '',
+  seasonRegion: 'auto',
+  seasonSeen: [],
+  seasonOffered: false,
 };
 
 const KEY = 'phoenixa.prefs';
@@ -126,6 +137,15 @@ export async function loadPrefs(): Promise<void> {
 }
 
 class PrefsImpl {
+  get language() { return values.language || ''; }
+  set language(v: string) { values.language = v; save(); }
+  get seasonRegion() { return values.seasonRegion ?? 'auto'; }
+  set seasonRegion(v: string) { values.seasonRegion = v; save(); }
+  get seasonSeen() { return values.seasonSeen ?? []; }
+  set seasonSeen(v: string[]) { values.seasonSeen = v.slice(-20); save(); }
+  get seasonOffered() { return !!values.seasonOffered; }
+  set seasonOffered(v: boolean) { values.seasonOffered = v; save(); }
+
   get server() { return values.server; }
   set server(v: string) { values.server = v; save(); }
   get userId() { return values.userId; }

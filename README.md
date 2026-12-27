@@ -49,6 +49,10 @@ PHOENIXA is a native TV app for your Jellyfin server, with its own elegant dark 
 - **Jellyfin 10.9+ addresses**, with older servers still working (2.5.5); own password change asks for the current one; Watch together works with newer servers too.
 - **Screensaver picture time** (Settings): 3 to 20 seconds.
 - **Watching a finished title again** takes off its watched tick, so the new progress is saved and it shows under Continue Watching.
+- **14 languages** (Android 2.7.x, Settings → Language): English, മലയാളം, हिन्दी, தமிழ், తెలుగు, ಕನ್ನಡ, Deutsch, Français, Italiano, Español, Português, العربية, 中文, 日本語. Automatic follows the TV's own language. Films and their descriptions stay as they are on your server.
+- **Seasonal themes** (Settings → Seasonal themes): on festival days the Home banner is decorated (Onam pookkalam and snake boat, Vishu, Christmas, Diwali, Eid, New Year fireworks and many more) with a greeting in the festival's own language. Whose festivals: chosen by the TV's time zone (Kerala or the rest of India, Germany, Gulf countries, …) or by you; each festival has a preview and a 20-second try on Home. Your own theme stays the same, and nothing shows over a film.
+- **Your phone as the remote**: while PHOENIXA is on the screen, a phone signed in as the same person (Android PHOENIXA or another Jellyfin app) can play a title on this TV, play / pause / skip / stop, go Back or Home, search and open a title page.
+- **Videos larger than the TV plays** (a 4K file on a Full HD stick): the title page starts on a version this TV can play, and if only the large one is there the player says so clearly (no converting on the server).
 - **11 colour themes**, card size, streaming quality, auto-play and carousel settings, **About** page. The last crash report is shown only to server admins.
 
 ### Audio on Vega OS

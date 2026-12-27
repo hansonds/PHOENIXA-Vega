@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { FlatList, Image, Text, View } from 'react-native';
+import { FlatList, Image, View } from 'react-native';
+import { Text } from '../components/Text';
 import { News } from '../data/news';
 import { api } from '../data/jellyfin';
 import { Library } from '../data/models';
@@ -135,7 +136,7 @@ function LibraryTile({ tile, width, preferred }: { tile: Tile; width: number; pr
       </FocusSurface>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: dp(8), paddingHorizontal: dp(4) }}>
         <Icon name={tile.icon} size={15} color={P.textDim} />
-        <Text numberOfLines={1} style={[NovaType.Label, { color: P.text, marginLeft: dp(6), flexShrink: 1 }]}>{tile.name}</Text>
+        <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.text, marginLeft: dp(6), flexShrink: 1 }]}>{tile.name}</Text>
       </View>
     </View>
   );

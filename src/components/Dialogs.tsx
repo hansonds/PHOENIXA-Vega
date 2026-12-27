@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { FocusManager, TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { useBack } from '../nav/back';
 import { dp } from '../theme/scale';

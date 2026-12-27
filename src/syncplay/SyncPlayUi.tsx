@@ -1,6 +1,7 @@
 /* Watch together (SyncPlay) button, menu and messages. Ported from Android PHOENIXA (syncplay/SyncPlayUi.kt). */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import { Item } from '../data/models';
 import { FocusSurface } from '../components/FocusSurface';
 import { Icon } from '../components/Icon';

@@ -6,7 +6,8 @@
  * a side menu on the left, the chosen part on the right.
  */
 import React, { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TextInput, View, findNodeHandle } from 'react-native';
+import { ScrollView, TextInput, View, findNodeHandle } from 'react-native';
+import { Text } from '../components/Text';
 import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api, userImageUrl } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
@@ -561,7 +562,7 @@ function LongTextRow({ title, value, mono = false, onChange }: { title: string; 
         <FocusSurface onPress={() => setTyping(true)} radius={14} focusedScale={1.01} glow={false}>
           {focused => (
             <View style={{ padding: dp(14), backgroundColor: focused ? '#FFFFFF26' : Fixed.white10 }}>
-              <Text numberOfLines={6} style={[style, !value ? { color: P.textFaint } : null]}>{value || 'Empty'}</Text>
+              <Text raw={!!value} numberOfLines={6} style={[style, !value ? { color: P.textFaint } : null]}>{value || 'Empty'}</Text>
               {focused ? <Text style={[NovaType.Label, { color: P.textFaint, marginTop: dp(6) }]}>OK to type</Text> : null}
             </View>
           )}
@@ -619,7 +620,7 @@ function ProviderList({ title, desc = '', list, onToggle, onMove }: {
       {list.map((p, i) => (
         <View key={p.name} style={{ flexDirection: 'row', alignItems: 'center' }}>
           {onMove && list.length > 1 ? <Text style={[NovaType.Label, { color: P.textFaint, width: dp(22) }]}>{i + 1}</Text> : null}
-          <Text style={[NovaType.Label, { color: p.on ? P.text : P.textFaint, flex: 1, paddingVertical: dp(9) }]}>{p.name}</Text>
+          <Text raw style={[NovaType.Label, { color: p.on ? P.text : P.textFaint, flex: 1, paddingVertical: dp(9) }]}>{p.name}</Text>
           {onMove && list.length > 1 ? (
             <>
               {i > 0 ? <SmallIconButton icon="arrow_upward" onPress={() => onMove(p.name, -1)} /> : null}
@@ -756,7 +757,7 @@ function FolderPicker({ title, onDismiss, onPick }: { title: string; onDismiss: 
                   <View style={{ flexDirection: 'row', alignItems: 'center', padding: dp(10), backgroundColor: f ? '#FFFFFF22' : '#FFFFFF0F' }}>
                     <Icon name="folder" size={18} color={P.accent} />
                     <View style={{ width: dp(10) }} />
-                    <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{d.name}</Text>
+                    <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{d.name}</Text>
                   </View>
                 )}
               </FocusSurface>
@@ -1119,15 +1120,15 @@ function NowPlayingCard({ p }: { p: NowPlaying }) {
           <Text numberOfLines={1} style={[NovaType.Label, { color: P.textDim }]}>{[p.client, p.version].filter(x => x).join(' ')}</Text>
         </View>
         <View style={{ borderRadius: dp(14), backgroundColor: alpha(P.accent, 0.16), paddingHorizontal: dp(12), paddingVertical: dp(4) }}>
-          <Text numberOfLines={1} style={[NovaType.Button, { color: P.accent }]}>{p.userName}</Text>
+          <Text raw numberOfLines={1} style={[NovaType.Button, { color: P.accent }]}>{p.userName}</Text>
         </View>
       </View>
       <View style={{ height: dp(14) }} />
       {/* What's playing, and the time above the bar */}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={2} style={[NovaType.Section, { color: P.text }]}>{p.title}</Text>
-          {p.subtitle ? <Text numberOfLines={1} style={[NovaType.Label, { color: P.textDim }]}>{p.subtitle}</Text> : null}
+          <Text raw numberOfLines={2} style={[NovaType.Section, { color: P.text }]}>{p.title}</Text>
+          {p.subtitle ? <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.textDim }]}>{p.subtitle}</Text> : null}
         </View>
         <View style={{ width: dp(12) }} />
         <Text style={[NovaType.Button, { color: P.text }]}>
@@ -1167,8 +1168,8 @@ function ActivityTab() {
             />
             <View style={{ width: dp(12) }} />
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={3} style={[NovaType.Body, { color: P.text }]}>{a.name}</Text>
-              {a.overview ? <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim }]}>{a.overview}</Text> : null}
+              <Text raw numberOfLines={3} style={[NovaType.Body, { color: P.text }]}>{a.name}</Text>
+              {a.overview ? <Text raw numberOfLines={2} style={[NovaType.Label, { color: P.textDim }]}>{a.overview}</Text> : null}
             </View>
             <View style={{ width: dp(10) }} />
             <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>{exact(a.date)}</Text>
@@ -1311,7 +1312,7 @@ function UsersSection() {
                 <View style={{ width: dp(14) }} />
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: dp(8), rowGap: dp(4), alignItems: 'center' }}>
-                    <Text style={[NovaType.Section, { color: P.text }]}>{user.name}</Text>
+                    <Text raw style={[NovaType.Section, { color: P.text }]}>{user.name}</Text>
                     {user.isAdmin ? <Badge text="Admin" color={Fixed.gold} /> : null}
                     {user.isDisabled ? <Badge text="Disabled" color={Fixed.rose} /> : null}
                     {!user.hasPassword ? <Badge text="No password" color={P.textDim} /> : null}
@@ -1572,7 +1573,7 @@ function LibrariesSection() {
                 </View>
                 <View style={{ width: dp(14) }} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[NovaType.Section, { color: P.text }]}>{l.name}</Text>
+                  <Text raw style={[NovaType.Section, { color: P.text }]}>{l.name}</Text>
                   <Text style={[NovaType.Label, { color: P.textDim }]}>{libraryType(l.type)}</Text>
                 </View>
                 <SmallIconButton icon="edit" onPress={() => setRenaming(l.name)} />
@@ -2133,7 +2134,7 @@ function PluginsSection() {
                   <View style={{ width: dp(12) }} />
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: dp(8), rowGap: dp(4), alignItems: 'center' }}>
-                      <Text style={[NovaType.Section, { color: P.text }]}>{p.name}</Text>
+                      <Text raw style={[NovaType.Section, { color: P.text }]}>{p.name}</Text>
                       <Badge text={statusLabel(p.status)} color={p.status === 'Active' ? Fixed.green : Fixed.gold} />
                     </View>
                     <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim }]}>{`Version ${p.version}` + (p.description ? ` · ${p.description}` : '')}</Text>

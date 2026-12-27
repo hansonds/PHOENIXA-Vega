@@ -27,8 +27,73 @@ export async function checkAv1(): Promise<void> {
 }
 
 /** True for a 4K AV1 video this TV would have to calculate, with too much to calculate */
-export const tooHeavy = (codec: string, width: number, height: number) =>
+export const heavyAv1 = (codec: string, width: number, height: number) =>
   codec.toLowerCase() === 'av1' && (width > 1920 || height > 1200) && !av1Chip;
+
+// ---- Pictures larger than this TV plays (4K on a Full HD stick; Android 2.7.2) ----
+
+const MIME: Record<string, string> = {
+  h264: 'avc1.640033', avc: 'avc1.640033', hevc: 'hvc1.2.4.L153.B0', h265: 'hvc1.2.4.L153.B0', vp9: 'vp09.00.51.08', av1: 'av01.0.12M.08',
+};
+const SIZES: Array<[string, number, number]> = [['4K', 3840, 2160], ['1440p', 2560, 1440], ['1080p', 1920, 1080], ['720p', 1280, 720]];
+/** codec → the largest size its decoder takes (index in SIZES; unknown = it takes all) */
+const largest: Record<string, number> = {};
+
+/** Asks the TV once, at start, which sizes each kind of video plays at */
+export async function checkSizes(): Promise<void> {
+  let decodingInfo: any;
+  try {
+    decodingInfo = require('@amazon-devices/react-native-w3cmedia').decodingInfo;
+  } catch {
+    return;
+  }
+  for (const codec of ['h264', 'hevc', 'vp9', 'av1']) {
+    for (let i = 0; i < SIZES.length; i++) {
+      try {
+        const r = await decodingInfo({
+          type: 'file',
+          video: { contentType: `video/mp4; codecs="${MIME[codec]}"`, width: SIZES[i][1], height: SIZES[i][2], bitrate: 8000000, framerate: 24 },
+        });
+        if (r?.supported) {
+          largest[codec] = i;
+          break;
+        }
+      } catch {
+        break; // the TV can't say: everything counts as playable
+      }
+    }
+  }
+}
+
+const key = (codec: string) => (codec.toLowerCase() === 'avc' ? 'h264' : codec.toLowerCase() === 'h265' ? 'hevc' : codec.toLowerCase());
+/** The decoder takes pictures of this size (true when it can't be told) */
+function fits(codec: string, width: number, height: number): boolean {
+  const i = largest[key(codec)];
+  if (i === undefined) return true;
+  return width <= SIZES[i][1] + 16 && height <= SIZES[i][2] + 16;
+}
+
+/** True when the picture is larger than this TV's decoder says it can play */
+export const tooBig = (codec: string, width: number, height: number) =>
+  !!MIME[key(codec)] && width > 0 && height > 0 && (width > 1280 || height > 720) && !fits(codec, width, height);
+
+export const tooHeavy = (codec: string, width: number, height: number) => heavyAv1(codec, width, height) || tooBig(codec, width, height);
+
+function sizeName(width: number, height: number) {
+  if (width >= 7000 || height >= 4000) return '8K';
+  if (width >= 3200 || height >= 1700) return '4K';
+  if (width >= 2500 || height >= 1300) return '1440p';
+  if (width >= 1800 || height >= 1000) return '1080p';
+  return `${height}p`;
+}
+
+/** "This video is 4K and this TV plays up to 1080p." */
+export function tooBigText(codec: string, width: number, height: number): string {
+  const i = largest[key(codec)];
+  const most = i === undefined ? null : SIZES[i][0];
+  const name = sizeName(width, height);
+  return !most || most === name ? `This ${name} video is too large for this TV.` : `This video is ${name} and this TV plays up to ${most}.`;
+}
 
 export function deviceProfile(): object {
   if (cached) return cached;

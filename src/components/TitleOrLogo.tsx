@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Text } from 'react-native';
+import { Image } from 'react-native';
+import { Text } from './Text';
 import { api } from '../data/jellyfin';
 import { Item, isEpisode } from '../data/models';
 import { dp } from '../theme/scale';
@@ -45,7 +46,7 @@ export function TitleOrLogo({ item, maxLogoH, maxLogoW, big }: { item: Item; max
     );
   }
   return (
-    <Text numberOfLines={2} style={[big ? NovaType.Display : NovaType.Title, { color: P.text }]}>
+    <Text raw numberOfLines={2} style={[big ? NovaType.Display : NovaType.Title, { color: P.text }]}>
       {isEpisode(item) ? item.seriesName ?? item.name : item.name}
     </Text>
   );

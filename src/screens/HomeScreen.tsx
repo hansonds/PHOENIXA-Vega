@@ -1,5 +1,6 @@
-import React, { createRef, RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, FlatList, findNodeHandle, ScrollView, Text, View } from 'react-native';
+import React, { createRef, RefObject, useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { Animated, AppState, Easing, FlatList, findNodeHandle, ScrollView, View } from 'react-native';
+import { Text } from '../components/Text';
 import { HWEvent, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { WatchPosition } from '../data/watchPosition';
 import { News } from '../data/news';
@@ -13,6 +14,8 @@ import { BackdropLayer } from '../components/Backdrop';
 import { requestFocus } from '../components/focus';
 import { TitleOrLogo } from '../components/TitleOrLogo';
 import { TopNav } from '../components/TopNav';
+import { Season } from '../season/season';
+import { SeasonGreeting, SeasonLayer, SeasonTrialNotice } from '../season/SeasonLayer';
 import {
   CenterMessage, LandscapeCard, MetaRow, NovaButton, PosterCard, SectionTitle, SkeletonHome,
 } from '../components/Widgets';
@@ -263,6 +266,27 @@ export function HomeScreen({ active }: { active: boolean }) {
 
   const featured = st.featured;
   const heroItem: Item | undefined = featured[st.heroIndex];
+  // Festival days (or a 20-second try from Settings → Seasonal themes)
+  const [, seasonTick] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => Season.subscribe(seasonTick), []);
+  const fest = Season.showing();
+  useEffect(() => {
+    if (heroItem) Season.picture = api.backdrop(heroItem);
+  }, [heroItem]);
+  // A TV in India: whether the person's phone found Kerala (asked once each time Home opens)
+  useEffect(() => {
+    if (active) Season.share(api);
+  }, [active]);
+  const endTrial = useCallback(() => {
+    if (!Season.trial) return;
+    Season.endTrial();
+    // Back on the festival list if you stayed on Home
+    if (nav.stack.length === 1 && nav.current.kind === 'Home') {
+      nav.push({ kind: 'Settings' });
+      nav.push({ kind: 'Seasons' });
+    }
+  }, []);
+  useBack(active && !!Season.trial, endTrial);
 
   const goToHero = useCallback(() => {
     setHero(true);
@@ -379,6 +403,20 @@ export function HomeScreen({ active }: { active: boolean }) {
     <View style={{ flex: 1 }}>
       <BackdropLayer uri={heroItem ? api.backdrop(heroItem) : null} kenBurns={false} dim={heroArea ? 0 : 0.5} />
 
+      {/* Festival days: decoration between the picture and the words; a soft shade keeps the words readable */}
+      {fest && heroItem ? (
+        <>
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute', left: 0, right: 0, top: 0, height: dp(90) + heroH, opacity: heroArea ? 1 : 0,
+              experimental_backgroundImage: 'linear-gradient(to right, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.58) 46%, rgba(0,0,0,0.36) 66%, rgba(0,0,0,0) 90%)',
+            }}
+          />
+          <SeasonLayer fest={fest} on={heroArea && active} style={{ bottom: undefined, height: dp(90) + heroH }} />
+        </>
+      ) : null}
+
       <View style={{ flex: 1 }}>
         {/* Top bar stays put, always reachable with UP */}
         <TopNav selected={{ kind: 'Home' }} onFocusInside={() => setHero(true)} />
@@ -398,8 +436,9 @@ export function HomeScreen({ active }: { active: boolean }) {
         >
           {heroItem ? (
             <View style={{ height: heroH, justifyContent: 'flex-end', paddingHorizontal: dp(SIDE) }}>
+              {fest ? <SeasonGreeting fest={fest} style={{ position: 'absolute', top: dp(10), right: dp(SIDE) }} /> : null}
               {/* room: the banner minus the buttons row below it */}
-              <HeroInfo item={heroItem} room={heroH - dp(18) - dp(70)} />
+              <HeroInfo item={heroItem} room={heroH - dp(18) - dp(70)} glass={!fest} />
               <View style={{ height: dp(18) }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: dp(16) }}>
                 <View style={{ flexDirection: 'row', columnGap: dp(14) }}>
@@ -486,6 +525,7 @@ export function HomeScreen({ active }: { active: boolean }) {
           ))}
         </ScrollView>
       </View>
+      {active && Season.trial ? <SeasonTrialNotice onEnd={endTrial} /> : null}
     </View>
   );
 }
@@ -510,7 +550,7 @@ function FavButton({ item, onFocused, nextFocusRight, ref }: { item: Item; onFoc
   );
 }
 
-function HeroInfo({ item, room }: { item: Item; room: number }) {
+function HeroInfo({ item, room, glass = true }: { item: Item; room: number; glass?: boolean }) {
   const P = usePalette();
   // Always fits below the top bar: when the text is too tall for the banner (a long title, a big logo,
   // larger letters), it gets more compact step by step instead of sliding under the top bar
@@ -528,13 +568,14 @@ function HeroInfo({ item, room }: { item: Item; room: number }) {
         if (e.nativeEvent.layout.height > room + 1 && squeeze < 3) setSqueeze(s => s + 1);
       }}
     >
-      {/* The text sits on a dark glass panel, so it stays readable on bright pictures */}
+      {/* The text sits on a dark glass panel, so it stays readable on bright pictures
+          (festival days: no panel, so the decoration passing behind the words is seen) */}
       <View style={{ flexDirection: 'row' }}>
         <Text
-          style={[NovaType.Caption, {
+          style={[NovaType.Caption, glass ? {
             color: P.accent, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: dp(10), overflow: 'hidden',
             paddingHorizontal: dp(10), paddingVertical: dp(4),
-          }]}
+          } : { color: P.accent, ...SOFT }]}
         >
           {isSeries(item) ? '✦  FEATURED SERIES' : '✦  FEATURED FILM'}
         </Text>
@@ -543,29 +584,31 @@ function HeroInfo({ item, room }: { item: Item; room: number }) {
       <TitleOrLogo item={item} maxLogoH={squeeze >= 2 ? 60 : 88} maxLogoW={340} big={squeeze < 2} />
       <View style={{ height: dp(squeeze >= 1 ? 6 : 10) }} />
       <View
-        style={{
+        style={glass ? {
           borderRadius: dp(16), overflow: 'hidden', borderWidth: dp(1), borderColor: 'rgba(255,255,255,0.10)',
           paddingHorizontal: dp(12), paddingVertical: dp(10),
           experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.62) 100%)',
-        }}
+        } : undefined}
       >
         <MetaRow item={item} />
         {squeeze < 3 && item.genres.length ? (
           <>
             <View style={{ height: dp(6) }} />
-            <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{item.genres.slice(0, 3).join(' • ')}</Text>
+            <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.text }, glass ? null : SOFT]}>{item.genres.slice(0, 3).join(' • ')}</Text>
           </>
         ) : null}
         {item.overview ? (
           <>
             <View style={{ height: dp(4) }} />
-            <Text numberOfLines={squeeze >= 1 ? 1 : 2} style={[NovaType.Body, { color: 'rgba(255,255,255,0.88)' }]}>{item.overview}</Text>
+            <Text raw numberOfLines={squeeze >= 1 ? 1 : 2} style={[NovaType.Body, { color: 'rgba(255,255,255,0.88)' }, glass ? null : SOFT]}>{item.overview}</Text>
           </>
         ) : null}
       </View>
     </Animated.View>
   );
 }
+
+const SOFT = { textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 };
 
 function SlideIndicator({ count, index, progress }: { count: number; index: number; progress: Animated.Value }) {
   const P = usePalette();

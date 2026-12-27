@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
+import { Text } from '../components/Text';
 import { prefs } from '../data/prefs';
+import { LANGUAGES, chooseLanguage, languageCode, tr } from '../i18n';
+import { Season } from '../season/season';
 import { admin } from '../data/admin';
 import { api } from '../data/jellyfin';
 import { nav } from '../nav/navigator';
@@ -32,6 +35,8 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
   const [pickSecond, setPickSecond] = useState(false);
   const [secondLang, setSecondLang] = useState(prefs.secondSubLang);
   const [pickSaver, setPickSaver] = useState(false);
+  const [pickLang, setPickLang] = useState(false);
+  const langRowRef = useRef<any>(null);
   const [saverSec, setSaverSec] = useState(prefs.saverSeconds);
   // The last crash, only if it happened in this version (a crash from before an update is already fixed)
   const [crash, setCrash] = useState(() => {
@@ -150,11 +155,24 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
 
           <SectionLabel text="Appearance" />
           <SettingRow
+            ref={langRowRef}
+            title="Language"
+            sub="The language of the app. Films and their descriptions stay as they are on your server"
+            value={prefs.language ? LANGUAGES.find(l => l.code === languageCode())?.name ?? 'English' : tr('Automatic · {0}', LANGUAGES.find(l => l.code === languageCode())?.name ?? 'English')}
+            onPress={() => setPickLang(true)}
+          />
+          <SettingRow
             ref={themeRowRef}
             title="Theme"
             sub="Change the colours of the whole app"
             value={ThemeStore.current.name.replace(' (default)', '')}
             onPress={() => setShowThemes(true)}
+          />
+          <SettingRow
+            title="Seasonal themes"
+            sub="Decorates Home on festival days, like Onam, Vishu and Christmas. Your theme stays the same"
+            value={Season.auto ? tr('Automatic · {0}', tr(Season.region.title)) : tr(Season.region.title)}
+            onPress={() => nav.push({ kind: 'Seasons' })}
           />
           <SettingRow
             title="Card size"
@@ -216,6 +234,20 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
         </View>
       </ScrollView>
 
+      {pickLang && active ? (
+        <OptionSheet
+          title="Language"
+          options={[
+            { label: 'Automatic', detail: "Follows this device's language", selected: !prefs.language },
+            ...LANGUAGES.map(l => ({ label: l.name, detail: '', selected: l.code === prefs.language })),
+          ]}
+          onSelect={i => {
+            setPickLang(false);
+            chooseLanguage(i === 0 ? '' : LANGUAGES[i - 1].code);
+          }}
+          onDismiss={() => setPickLang(false)}
+        />
+      ) : null}
       {pickSecond && active ? (
         <OptionSheet
           title="Second subtitle"

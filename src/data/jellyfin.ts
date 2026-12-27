@@ -312,6 +312,13 @@ export const api = {
 
   // ---------- Browse ----------
 
+  /** The region the person's phone found (Kerala or the rest of India), kept in their account by Android PHOENIXA */
+  async sharedRegion(): Promise<string | null> {
+    const o = await api.getObj(`/DisplayPreferences/phoenixa?userId=${api.userId}&client=PHOENIXA`);
+    const r = o?.CustomPrefs?.region;
+    return typeof r === 'string' && r ? r : null;
+  },
+
   async libraries(): Promise<Library[]> {
     const o = await api.getObj(`/UserViews?userId=${api.userId}`);
     const arr: any[] = o.Items ?? [];

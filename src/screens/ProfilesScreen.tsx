@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
+import { Text } from '../components/Text';
 import { api } from '../data/jellyfin';
 import { SyncPlay } from '../syncplay/syncplay';
 import { Profile, prefs, profileKey } from '../data/prefs';

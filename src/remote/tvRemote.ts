@@ -1,0 +1,214 @@
+import { AppState } from 'react-native';
+import { api } from '../data/jellyfin';
+import { prefs } from '../data/prefs';
+import { nav } from '../nav/navigator';
+import { pressBack } from '../nav/back';
+import { VoiceSearch } from '../search/voiceSearch';
+import { heardElsewhere, setOtherMessages } from '../syncplay/syncplay';
+
+/**
+ * While PHOENIXA is on the screen it stays connected to the server, so a phone signed in as the same person
+ * (Android PHOENIXA, or another Jellyfin app) can be its remote (Android 2.7.x TvRemote): play a title on this TV,
+ * play / pause / skip, Back, Home, search, open a title. (Vega lets an app press its own arrow keys only on its
+ * own remote, so the phone's arrows aren't offered.)
+ */
+type Listener = (command: string, data: any) => void;
+const players = new Set<Listener>();
+
+/** The player listens here for Playstate commands (PlayPause, Pause, Unpause, Stop, Seek…) */
+export function onRemotePlaystate(l: Listener): () => void {
+  players.add(l);
+  return () => {
+    players.delete(l);
+  };
+}
+
+let ws: WebSocket | null = null;
+let who: string | null = null;
+let tries = 0;
+let notBefore = 0;
+let beat = 30000;
+let alive: ReturnType<typeof setInterval> | null = null;
+let looking: ReturnType<typeof setInterval> | null = null;
+let front = true;
+
+function close() {
+  if (alive) clearInterval(alive);
+  alive = null;
+  const old = ws;
+  ws = null;
+  who = null;
+  try {
+    old?.close(1000, 'bye');
+  } catch {
+    // already closed
+  }
+}
+
+/** Connected as the person who is signed in now? Looked at every few seconds, as profiles can be switched */
+function look() {
+  if (!front) return;
+  const now = api.isLoggedIn && prefs.activeKey ? `${prefs.activeKey}${prefs.token}` : null;
+  if (now !== who) {
+    close();
+    who = now;
+    tries = 0;
+  }
+  if (!ws && now) open();
+}
+
+function open() {
+  if (tries > 0 && Date.now() < notBefore) return;
+  const token = prefs.token;
+  if (!token) return;
+  const url = api.server.replace(/\/+$/, '').replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://') +
+    `/socket?ApiKey=${token}&api_key=${token}&deviceId=${encodeURIComponent(prefs.deviceId)}`;
+  let sock: WebSocket;
+  try {
+    const WS: any = WebSocket;
+    sock = new WS(url, undefined, { headers: { Authorization: api.authHeader() } });
+  } catch {
+    return;
+  }
+  ws = sock;
+  sock.onopen = () => {
+    if (ws !== sock) return;
+    tries = 0;
+    introduce();
+  };
+  sock.onmessage = (e: any) => {
+    if (ws !== sock) return;
+    try {
+      heard(String(e.data));
+    } catch {
+      // ignore a bad message
+    }
+  };
+  const lost = () => {
+    if (ws !== sock) return;
+    ws = null;
+    if (alive) clearInterval(alive);
+    alive = null;
+    tries++;
+    notBefore = Date.now() + Math.min(60000, 3000 * tries * tries);
+  };
+  sock.onerror = lost;
+  sock.onclose = lost;
+}
+
+/** Tells the server which buttons this TV understands */
+function introduce() {
+  const body = {
+    PlayableMediaTypes: ['Video'],
+    SupportedCommands: ['Back', 'GoHome', 'GoToSearch', 'SendString', 'DisplayContent'],
+    SupportsMediaControl: true,
+  };
+  api.raw('POST', '/Sessions/Capabilities/Full', body).catch(() => {});
+}
+
+function keepAlive() {
+  if (alive) clearInterval(alive);
+  alive = setInterval(() => {
+    try {
+      ws?.send(JSON.stringify({ MessageType: 'KeepAlive' }));
+    } catch {
+      // the connection is going: it's opened again
+    }
+  }, beat);
+}
+
+function heard(text: string) {
+  const m = JSON.parse(text);
+  switch (m.MessageType) {
+    case 'ForceKeepAlive':
+      beat = (Math.max(10, Number(m.Data) || 60) * 1000) / 2;
+      keepAlive();
+      return;
+    case 'SyncPlayGroupUpdate':
+    case 'SyncPlayCommand':
+      heardElsewhere(text);
+      return;
+  }
+  command(m);
+}
+
+/** A button of the phone (or "Play on" of another Jellyfin app) */
+function command(m: any) {
+  const d = m.Data;
+  if (!d || !front || !api.isLoggedIn) return;
+  const top = nav.current.kind;
+  if (top === 'Login' || top === 'Profiles') return;
+  switch (m.MessageType) {
+    case 'GeneralCommand':
+      general(String(d.Name ?? ''), d.Arguments ?? {});
+      return;
+    case 'Playstate': {
+      if (top !== 'Player') return;
+      const c = String(d.Command ?? '');
+      if (c === 'Stop') {
+        players.size ? players.forEach(l => l('Stop', d)) : nav.back();
+        return;
+      }
+      players.forEach(l => l(c, d));
+      return;
+    }
+    case 'Play': {
+      const ids: string[] = d.ItemIds ?? [];
+      const id = ids[d.StartIndex ?? 0];
+      if (!id || (d.PlayCommand ?? 'PlayNow') !== 'PlayNow') return;
+      const start = Number(d.StartPositionTicks) || 0;
+      if (top === 'Player') nav.back();
+      nav.push({ kind: 'Player', itemId: id, startTicks: start });
+      return;
+    }
+  }
+}
+
+function leavePlayer() {
+  if (nav.current.kind === 'Player') nav.back();
+}
+
+function general(name: string, args: any) {
+  switch (name) {
+    case 'Back':
+      pressBack();
+      break;
+    case 'GoHome':
+      leavePlayer();
+      nav.tab({ kind: 'Home' });
+      break;
+    case 'GoToSearch':
+      VoiceSearch.open(null, false);
+      break;
+    case 'SendString': {
+      const q = String(args.String ?? '').trim().slice(0, 120);
+      if (q) VoiceSearch.open(q, false);
+      break;
+    }
+    case 'DisplayContent': {
+      const id = String(args.ItemId ?? '');
+      if (!id) break;
+      leavePlayer();
+      nav.push({ kind: 'Detail', itemId: id });
+      break;
+    }
+  }
+}
+
+/** Starts with the app: connected while PHOENIXA is in front, closed when it goes to the background */
+export function startTvRemote(): () => void {
+  setOtherMessages(command);
+  looking = setInterval(look, 5000);
+  setTimeout(look, 1500);
+  const sub = AppState.addEventListener('change', s => {
+    front = s === 'active';
+    if (front) look();
+    else close();
+  });
+  return () => {
+    if (looking) clearInterval(looking);
+    looking = null;
+    sub.remove();
+    close();
+  };
+}

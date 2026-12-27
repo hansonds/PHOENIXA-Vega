@@ -11,6 +11,13 @@ type Handler = { fn: () => void; enabled: boolean; order: number };
 const handlers: Handler[] = [];
 let order = 0;
 
+/** Back from a phone remote: like the TV's own Back, but never closes PHOENIXA (the phone couldn't open it again) */
+export function pressBack() {
+  const active = handlers.filter(h => h.enabled).sort((a, b) => b.order - a.order)[0];
+  if (active) active.fn();
+  else nav.back();
+}
+
 export function installBackHandler(): () => void {
   const sub = BackHandler.addEventListener('hardwareBackPress', () => {
     const active = handlers.filter(h => h.enabled).sort((a, b) => b.order - a.order)[0];

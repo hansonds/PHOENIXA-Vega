@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { MediaStreamInfo } from '../data/models';
 import { RemoteSub, RemoteSubs, SUB_LANGUAGES } from '../data/remoteSubs';

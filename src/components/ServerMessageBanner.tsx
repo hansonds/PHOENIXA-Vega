@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { ServerMessages, ServerMsg, useServerMessages } from '../data/serverMessages';
 import { dp } from '../theme/scale';
 import { NovaType, alpha, usePalette } from '../theme/theme';
@@ -69,7 +70,7 @@ export function ServerMessageBanner() {
           <Icon name="campaign" size={26} color={P.accent} />
         </View>
         <View style={{ flexShrink: 1 }}>
-          <Text numberOfLines={1} style={[NovaType.Section, { color: P.text }]}>{shown.title}</Text>
+          <Text raw numberOfLines={1} style={[NovaType.Section, { color: P.text }]}>{shown.title}</Text>
           <Text numberOfLines={8} style={[NovaType.Body, { color: P.textDim, marginTop: dp(6) }]}>{shown.body}</Text>
           <Text style={[NovaType.Label, { color: P.textFaint, marginTop: dp(8) }]}>Message from your server</Text>
         </View>

@@ -4,7 +4,8 @@
  * ends they move the highlight on as usual); OK again folds it back to the top.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleProp, Text, TextStyle, View, findNodeHandle } from 'react-native';
+import { Animated, Easing, ScrollView, StyleProp, TextStyle, View, findNodeHandle } from 'react-native';
+import { Text } from './Text';
 import { useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
 import { NovaType, usePalette } from '../theme/theme';
@@ -128,10 +129,10 @@ export function TvReadMoreText({ st, text, style, lines, maxOpenHeight, focused,
           onContentSizeChange={(_, h) => st.setMetrics(Math.min(h, dp(maxOpenHeight)), h)}
           onScroll={e => st.setY(e.nativeEvent.contentOffset.y)}
         >
-          <Text style={style}>{text}</Text>
+          <Text raw style={style}>{text}</Text>
         </ScrollView>
       ) : (
-        <Text
+        <Text raw
           numberOfLines={lines}
           onTextLayout={e => st.setOverflows(e.nativeEvent.lines.length > lines)}
           style={style}

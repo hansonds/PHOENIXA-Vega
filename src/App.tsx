@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View, AppState } from 'react-native';
 import { FocusManager, HWEvent, useHideSplashScreenCallback, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { api } from './data/jellyfin';
+import { onLanguage, refreshLanguage } from './i18n';
+import { startTvRemote } from './remote/tvRemote';
 import { Profile, loadPrefs, prefs, profileKey } from './data/prefs';
 import { WatchPosition } from './data/watchPosition';
 import { News } from './data/news';
-import { checkAv1 } from './player/deviceProfile';
+import { checkAv1, checkSizes } from './player/deviceProfile';
 import { ServerMessages } from './data/serverMessages';
 import { ServerMessageBanner } from './components/ServerMessageBanner';
 import { SyncPlay } from './syncplay/syncplay';
@@ -18,6 +20,7 @@ import { Screen, StackEntry, nav, useNav } from './nav/navigator';
 import { HomeScreen, homeState } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { PlayerScreen } from './player/PlayerScreen';
+import { SeasonsScreen } from './screens/SeasonsScreen';
 import { APP_VERSION, AboutScreen, SettingsScreen } from './screens/SettingsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { DetailScreen } from './screens/DetailScreen';
@@ -32,6 +35,8 @@ import { UiScale } from './theme/uiScale';
 
 export function App() {
   const [ready, setReady] = useState(false);
+  // Settings → Language: every screen is drawn again in the new language (the screens you came through stay)
+  const [langKey, setLangKey] = useState(0);
   const hideSplash = useHideSplashScreenCallback();
 
   useEffect(() => {
@@ -42,9 +47,10 @@ export function App() {
       // Places kept on this TV; what couldn't be sent last time (app closed, no internet) goes now
       await WatchPosition.load();
       // Whether 4K AV1 has a decoder chip here (a version this TV can't keep up with is skipped)
-      checkAv1();
+      checkAv1().then(checkSizes);
       WatchPosition.sync();
       installCrashLog();
+      refreshLanguage();
       ThemeStore.init();
       UiScale.init();
       nav.init(startScreen());
@@ -55,14 +61,22 @@ export function App() {
     // TV: while Home or a library is on the screen, look every minute for newly added titles
     const stopNews = News.watch(() => ['Home', 'Libraries', 'Lib'].includes(nav.current.kind));
     const stopBack = installBackHandler();
+    const stopLang = onLanguage(() => setLangKey(k => k + 1));
+    // A phone signed in as the same person can be this TV's remote (through the server)
+    const stopRemote = startTvRemote();
     // Back in the app: send positions that are still waiting (does nothing when there are none)
     const appState = AppState.addEventListener('change', s => {
-      if (s === 'active') WatchPosition.sync();
+      if (s === 'active') {
+        WatchPosition.sync();
+        refreshLanguage(); // (the TV's language may have changed)
+      }
     });
     return () => {
       stopMessages();
       stopNews();
       stopBack();
+      stopLang();
+      stopRemote();
       appState.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,7 +85,7 @@ export function App() {
   if (!ready) return <View style={{ flex: 1, backgroundColor: '#181012' }} />;
   return (
     <ThemedBackground>
-      <Screens />
+      <Screens key={langKey} />
       <VoiceRouter />
       {/* Watch together: its menu and its short messages */}
       <SyncPlaySheet />
@@ -210,6 +224,8 @@ function renderScreen(s: Screen, active: boolean) {
       return <SettingsScreen onSignOut={signOut} active={active} />;
     case 'About':
       return <AboutScreen />;
+    case 'Seasons':
+      return <SeasonsScreen active={active} />;
     case 'Dashboard':
       return <DashboardScreen active={active} />;
     case 'Lib':

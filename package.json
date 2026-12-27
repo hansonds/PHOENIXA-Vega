@@ -1,6 +1,6 @@
 {
   "name": "phoenixa-vega",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "private": true,
   "description": "PHOENIXA, a cinematic Jellyfin client for Fire TV devices running Vega OS",
   "author": "Hanson (phoenicx.org)",
@@ -20,6 +20,7 @@
     "@amazon-devices/kepler-media-content-launcher": "~2.0.23",
     "@amazon-devices/react-native-async-storage__async-storage": "2.1.9000000002",
     "@amazon-devices/react-native-kepler": "4.0.2",
+    "@amazon-devices/react-native-svg": "~3.0.9000000002",
     "@amazon-devices/react-native-w3cmedia": "~2.3.5",
     "react": "19.2.0",
     "react-native": "0.83.0"

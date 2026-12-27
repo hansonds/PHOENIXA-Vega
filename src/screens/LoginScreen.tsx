@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, View } from 'react-native';
+import { Text } from '../components/Text';
 import { api } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
 import { useBack } from '../nav/back';

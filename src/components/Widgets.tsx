@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect, useRef } from 'react';
-import { Animated, Easing, FlatList, StyleProp, Text, View, ViewStyle } from 'react-native';
+import { Animated, Easing, FlatList, StyleProp, View, ViewStyle } from 'react-native';
+import { Text } from './Text';
 import {
   Item, episodeLabel, isEpisode, isSeries, progress as itemProgress, qualityBadges, audioLanguages, runtimeMinutes, episodeLine, shownSeriesId, itemFileTags, MediaSourceInfo,
 } from '../data/models';
@@ -22,13 +23,8 @@ export function formatTime(ms: number): string {
   return h > 0 ? `${h}:${p2(m)}:${p2(sec)}` : `${m}:${p2(sec)}`;
 }
 
-/** "h:mm AM" like SimpleDateFormat("h:mm a") */
-export function clockText(d: Date): string {
-  let h = d.getHours();
-  const am = h < 12;
-  h = h % 12 || 12;
-  return `${h}:${String(d.getMinutes()).padStart(2, '0')} ${am ? 'AM' : 'PM'}`;
-}
+/** "h:mm AM", or 24 hours where that is usual for the language */
+export { clockText } from '../i18n';
 
 // ---------- Buttons & chips ----------
 
@@ -238,7 +234,7 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
             <NetImage uri={poster} style={fill} />
             {!poster ? (
               <View style={[fill, { alignItems: 'center', justifyContent: 'center', padding: dp(12) }]}>
-                <Text style={[NovaType.Section, { color: P.text, textAlign: 'center' }]}>{name}</Text>
+                <Text raw style={[NovaType.Section, { color: P.text, textAlign: 'center' }]}>{name}</Text>
               </View>
             ) : null}
             {item.played ? (
@@ -264,7 +260,7 @@ export function PosterCard({ item, onPress, width = UiScale.posterWidth, showTit
       {showTitle ? (
         <>
           <View style={{ height: dp(8) }} />
-          <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{name}</Text>
+          <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{name}</Text>
           <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>
             {series ? episodeLine(item) : item.year !== null ? String(item.year) : ''}
           </Text>
@@ -393,7 +389,7 @@ export function PersonCard({ person, onPress }: { person: import('../data/models
         )}
       </FocusSurface>
       <View style={{ height: dp(10) }} />
-      <Text numberOfLines={1} style={[NovaType.Label, { color: P.text, textAlign: 'center' }]}>{person.name}</Text>
+      <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.text, textAlign: 'center' }]}>{person.name}</Text>
       <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(11), color: P.textFaint, textAlign: 'center' }]}>
         {person.role || person.type}
       </Text>

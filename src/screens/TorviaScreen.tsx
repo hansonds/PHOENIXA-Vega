@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
-import { FlatList, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import {
   Filters, ReleaseFilter, TorviaAdd, TorviaAdds, TorviaDetails, TorviaRelease, TorviaTitle, defaultFilter, isTv, relIsHdr,
   relIsTenBit, torvia, addFailed,
@@ -187,7 +188,7 @@ function TmdbPosterCard({ title, year, poster, badge, onPress }: {
               <NetImage uri={poster} style={StyleSheet.absoluteFill} />
             ) : (
               <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: dp(12) }]}>
-                <Text style={[NovaType.Section, { color: P.text, textAlign: 'center' }]}>{title}</Text>
+                <Text raw style={[NovaType.Section, { color: P.text, textAlign: 'center' }]}>{title}</Text>
               </View>
             )}
             {badge ? (
@@ -199,7 +200,7 @@ function TmdbPosterCard({ title, year, poster, badge, onPress }: {
         )}
       </FocusSurface>
       <View style={{ height: dp(8) }} />
-      <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{title}</Text>
+      <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{title}</Text>
       <Text numberOfLines={1} style={[NovaType.Label, { color: P.textFaint }]}>{year !== null ? String(year) : ''}</Text>
     </View>
   );
@@ -516,10 +517,10 @@ function TitleHeader({ t, inLibraryId, waiting, result }: { t: TorviaTitle; inLi
           </View>
           <View style={{ width: dp(18) }} />
           <View style={{ flex: 1, paddingTop: dp(t.backdrop ? 40 : 0) }}>
-            <Text numberOfLines={2} style={[NovaType.Title, { color: P.text }]}>{t.title}</Text>
+            <Text raw numberOfLines={2} style={[NovaType.Title, { color: P.text }]}>{t.title}</Text>
             <Text style={[NovaType.Label, { color: P.textDim }]}>{meta}</Text>
             <View style={{ height: dp(8) }} />
-            {t.overview.trim() ? <Text numberOfLines={3} style={[NovaType.Body, { color: P.textDim }]}>{t.overview}</Text> : null}
+            {t.overview.trim() ? <Text raw numberOfLines={3} style={[NovaType.Body, { color: P.textDim }]}>{t.overview}</Text> : null}
           </View>
         </View>
       </View>
@@ -657,7 +658,7 @@ function ReleaseRow({ r, best, onPress }: { r: TorviaRelease; best: boolean; onP
               {chips.map((c, i) => <GlassChip key={i} text={c} />)}
             </View>
             <View style={{ height: dp(6) }} />
-            <Text numberOfLines={2} style={[NovaType.Label, { color: P.text }]}>{r.name}</Text>
+            <Text raw numberOfLines={2} style={[NovaType.Label, { color: P.text }]}>{r.name}</Text>
             {!r.source.trim() && !r.codec.trim() ? <Text numberOfLines={2} style={[NovaType.Label, { color: P.textDim }]}>{r.summary}</Text> : null}
             {r.playsLabel.trim() ? (
               <Text numberOfLines={1} style={[NovaType.Label, { color: P.textFaint }]}>
@@ -694,7 +695,7 @@ function AddDialog({ release, tags, defaultTag, allowance, busy, onAdd, onDismis
     <DialogFrame onDismiss={onDismiss}>
       <Text style={[NovaType.Title, { color: P.text }]}>Add this release?</Text>
       <View style={{ height: dp(10) }} />
-      <Text numberOfLines={3} style={[NovaType.Body, { color: P.text }]}>{release.name}</Text>
+      <Text raw numberOfLines={3} style={[NovaType.Body, { color: P.text }]}>{release.name}</Text>
       <Text style={[NovaType.Label, { color: P.textDim }]}>{release.summary}</Text>
       {allowance ? <Text style={[NovaType.Label, { color: P.accent, marginTop: dp(8) }]}>{allowance}</Text> : null}
       {tags.length > 1 ? (

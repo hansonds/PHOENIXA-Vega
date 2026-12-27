@@ -1,5 +1,7 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { StyleProp, Text, TextInput, View, ViewStyle } from 'react-native';
+import { StyleProp, TextInput, View, ViewStyle } from 'react-native';
+import { Text } from './Text';
+import { translateShown } from '../i18n';
 import { Pressable } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
 import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
@@ -75,7 +77,7 @@ export function NovaTextField({ value, onChangeText, label, placeholder = '', pa
     <View style={style}>
       {label ? (
         <>
-          <Text style={[NovaType.Caption, { color: focused ? P.accent : P.textFaint }]}>{label.toUpperCase()}</Text>
+          <Text raw style={[NovaType.Caption, { color: focused ? P.accent : P.textFaint }]}>{translateShown(label).toUpperCase()}</Text>
           <View style={{ height: dp(8) }} />
         </>
       ) : null}
@@ -94,7 +96,7 @@ export function NovaTextField({ value, onChangeText, label, placeholder = '', pa
                 <View style={{ width: dp(12) }} />
               </>
             ) : null}
-            <Text numberOfLines={1} style={[NovaType.Body, { flex: 1, color: value ? P.text : P.textFaint }]}>{shown}</Text>
+            <Text raw={!!value} numberOfLines={1} style={[NovaType.Body, { flex: 1, color: value ? P.text : P.textFaint }]}>{shown}</Text>
             {displayFocused ? <Text style={[NovaType.Label, { color: P.textFaint }]}>OK to type</Text> : null}
           </View>
         </Pressable>
@@ -111,7 +113,7 @@ export function NovaTextField({ value, onChangeText, label, placeholder = '', pa
               ref={inputRef}
               value={value}
               onChangeText={onChangeText}
-              placeholder={placeholder}
+              placeholder={translateShown(placeholder)}
               placeholderTextColor={P.textFaint}
               secureTextEntry={password}
               autoCapitalize="none"

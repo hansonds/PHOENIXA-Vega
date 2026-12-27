@@ -1,5 +1,6 @@
 import React, { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { useBack } from '../nav/back';
 import { dp, sp } from '../theme/scale';

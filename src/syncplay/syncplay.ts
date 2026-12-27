@@ -234,6 +234,15 @@ function send(type: string, data?: unknown) {
   }
 }
 
+/** The server uses only one of a TV's connections: a watch party's messages can come through the remote's one */
+export function heardElsewhere(text: string) {
+  try {
+    onSocketMessage(text);
+  } catch {
+    // ignore a bad message
+  }
+}
+
 function onSocketMessage(text: string) {
   const msg = JSON.parse(text);
   switch (msg?.MessageType) {
@@ -250,7 +259,16 @@ function onSocketMessage(text: string) {
     case 'SyncPlayCommand':
       if (msg.Data) onCommand(msg.Data);
       break;
+    default:
+      // A phone remote's buttons can come through this connection too
+      otherMessages?.(msg);
   }
+}
+
+let otherMessages: ((msg: any) => void) | null = null;
+/** The TV remote takes the messages that aren't for a watch party */
+export function setOtherMessages(f: (msg: any) => void) {
+  otherMessages = f;
 }
 
 /** Works out how far our clock is from the server's (a few quick round trips; the fastest wins) */

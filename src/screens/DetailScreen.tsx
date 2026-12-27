@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, ScrollView, Text, View } from 'react-native';
+import { FlatList, ScrollView, View } from 'react-native';
+import { Text } from '../components/Text';
 import { WatchPosition } from '../data/watchPosition';
 import { RemoteSubs } from '../data/remoteSubs';
+import { tooHeavy } from '../player/deviceProfile';
 import { api } from '../data/jellyfin';
 import { Lang } from '../data/lang';
 import {
@@ -46,6 +48,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   const [nextUp, setNextUp] = useState<Item | null>(null);
   // Version / audio / subtitle choices for movies & episodes
   const [srcIdx, setSrcIdx] = useState(0);
+  const loadedOnce = useRef(false);
   const [audioSel, setAudioSel] = useState<number | null>(null);
   const [subSel, setSubSel] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -59,6 +62,15 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
   const load = useCallback(async () => {
     try {
       const it = await api.item(itemId);
+      // Several versions: start on one this TV can play (first time only; Android 2.7.2)
+      if (!loadedOnce.current && it.mediaSources.length > 1) {
+        const heavy = (m: (typeof it.mediaSources)[number]) => {
+          const v = m.streams.find(s => s.type === 'Video');
+          return !!v && tooHeavy(v.codec, v.width, v.height);
+        };
+        setSrcIdx(Math.max(0, it.mediaSources.findIndex(m => !heavy(m))));
+      }
+      loadedOnce.current = true;
       setItem(it);
       const simP = api.similar(itemId).catch(() => [] as Item[]);
       const extP = isCollection(it) ? Promise.resolve([] as Item[]) : api.extras(itemId).catch(() => [] as Item[]);
@@ -189,7 +201,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
           >
             {isEpisode(it) && it.seriesName ? (
               <>
-                <Text style={[NovaType.Caption, { color: P.accent }]}>{it.seriesName.toUpperCase()}</Text>
+                <Text raw style={[NovaType.Caption, { color: P.accent }]}>{it.seriesName.toUpperCase()}</Text>
                 <View style={{ height: dp(10) }} />
               </>
             ) : null}
@@ -319,8 +331,8 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
                     onPress={() => play(e)}
                   />
                   <View style={{ height: dp(10) }} />
-                  <Text numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{e.name}</Text>
-                  <Text numberOfLines={2} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>{e.overview}</Text>
+                  <Text raw numberOfLines={1} style={[NovaType.Label, { color: P.text }]}>{e.name}</Text>
+                  <Text raw numberOfLines={2} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>{e.overview}</Text>
                 </View>
               )}
             />
@@ -337,7 +349,7 @@ export function DetailScreen({ itemId, active }: { itemId: string; active: boole
               <View style={{ width: dp(UiScale.landscapeWidth) }}>
                 <LandscapeCard item={e} onPress={() => nav.push({ kind: 'Player', itemId: e.id, startTicks: 0 })} />
                 <View style={{ height: dp(8) }} />
-                <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(14), color: P.text }]}>{e.name}</Text>
+                <Text raw numberOfLines={1} style={[NovaType.Label, { fontSize: sp(14), color: P.text }]}>{e.name}</Text>
                 <Text numberOfLines={1} style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint }]}>
                   {extraLabel(e.extraType) + (e.runTimeTicks > 0 ? ' · ' + formatRuntime(Math.max(1, runtimeMinutes(e))) : '')}
                 </Text>
