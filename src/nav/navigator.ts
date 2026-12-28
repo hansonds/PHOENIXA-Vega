@@ -20,6 +20,10 @@ export type Screen =
   | { kind: 'TorviaTitle'; type: string; tmdbId: number; name: string }
   | { kind: 'About' }
   | { kind: 'Seasons' }
+  | { kind: 'LiveTv' }
+  | { kind: 'LiveGroup'; name: string }
+  | { kind: 'Playlists' }
+  | { kind: 'LivePlayer'; index: number }
   /** Settings → Dashboard (server admins only) */
   | { kind: 'Dashboard' }
   /** sync: opened by a watch party (SyncPlay); it loads and waits for the group */

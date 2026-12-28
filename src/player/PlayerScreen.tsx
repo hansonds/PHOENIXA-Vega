@@ -1770,7 +1770,7 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
   );
 }
 
-function PlayButton({ playing, onPress, ref }: { playing: boolean; onPress: () => void } & { ref?: React.Ref<any> }) {
+export function PlayButton({ playing, onPress, ref }: { playing: boolean; onPress: () => void } & { ref?: React.Ref<any> }) {
   const P = usePalette();
   return (
     <FocusSurface ref={ref} onPress={onPress} radius={38} focusedScale={1.1} borderWidth={0}>
@@ -1794,7 +1794,7 @@ function PlayButton({ playing, onPress, ref }: { playing: boolean; onPress: () =
   );
 }
 
-function RoundIcon({ icon, size = 46, active = false, onPress }: { icon: IconName; size?: number; active?: boolean; onPress: () => void }) {
+export function RoundIcon({ icon, size = 46, active = false, onPress }: { icon: IconName; size?: number; active?: boolean; onPress: () => void }) {
   const P = usePalette();
   return (
     <FocusSurface onPress={onPress} radius={size / 2} focusedScale={1.12} borderWidth={0} glow={false}>

@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useReducer, useState } from 'react';
 import { Image, View } from 'react-native';
 import { Text } from './Text';
 import { api } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
 import { Screen, nav, useNav } from '../nav/navigator';
 import { SyncPlayButton } from '../syncplay/SyncPlayUi';
-import { dp, sp } from '../theme/scale';
+import { SCREEN_W, dp, sp } from '../theme/scale';
+import { LiveTv } from '../live/liveTv';
+import { translateShown } from '../i18n';
 import { Fixed, NovaType, accentDiag, alpha, usePalette, grad, W } from '../theme/theme';
 import { FocusSurface } from './FocusSurface';
 import { Icon, IconName } from './Icon';
@@ -35,8 +37,13 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
   // Which pill has the remote's highlight (-1: none): the current page's glass steps aside meanwhile
   const [focusIndex, setFocusIndex] = useState(-1);
   const k = selected.kind;
+  const [, liveTick] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => LiveTv.subscribe(liveTick), []);
+  // More items, or long words: the menu gets narrower step by step until it stays clear of the logo on the left
+  // and of "Watch together" and the clock on the right (the same on every page, so it never moves)
+  const free = SCREEN_W - dp(92) - dp(158) - dp(92);
   const inLibrary = k === 'Libraries' || k === 'Lib' || k === 'Favorites';
-  const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About' || k === 'Dashboard' || k === 'Seasons';
+  const inProfile = k === 'Settings' || k === 'Profiles' || k === 'About' || k === 'Dashboard' || k === 'Seasons' || k === 'Playlists';
   const inAdd = k === 'Torvia' || k === 'TorviaTitle';
   const items: Array<{ text: string; icon: IconName | null; avatar?: boolean; sel: boolean; go: () => void }> = [
     { text: 'Home', icon: 'home', sel: k === 'Home', go: () => k !== 'Home' && nav.tab({ kind: 'Home' }) },
@@ -44,8 +51,13 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
     { text: 'Search', icon: 'search', sel: k === 'Search', go: () => k !== 'Search' && nav.tab({ kind: 'Search' }) },
   ];
   // Only on servers with the Torvia plugin
+  // Only while there are channels: an active M3U playlist (Settings → IPTV M3U), one from Torvia, or the server's Live TV
+  if (LiveTv.source) items.push({ text: 'Live TV', icon: 'live_tv', sel: k === 'LiveTv' || k === 'LiveGroup', go: () => k !== 'LiveTv' && nav.tab({ kind: 'LiveTv' }) });
   if (nav.torvia) items.push({ text: 'Add', icon: 'add_circle_outline', sel: inAdd, go: () => k !== 'Torvia' && nav.tab({ kind: 'Torvia' }) });
   items.push({ text: 'Profile', icon: null, avatar: true, sel: inProfile, go: () => k !== 'Settings' && nav.tab({ kind: 'Settings' }) });
+  const menuKey = items.map(i => translateShown(i.text)).join('|') + Math.round(free);
+  const [tight, setTight] = useState(() => menuTight.get(menuKey) ?? 0);
+  useEffect(() => setTight(menuTight.get(menuKey) ?? 0), [menuKey]);
 
   return (
     <View
@@ -63,6 +75,13 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
         <NovaWordmark />
       </View>
       <View
+        onLayout={e => {
+          const w = e.nativeEvent.layout.width;
+          if (w > free && tight < 3) {
+            menuTight.set(menuKey, tight + 1);
+            setTight(tight + 1);
+          }
+        }}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -81,6 +100,7 @@ export function TopNav({ selected, onFocusInside }: { selected: Screen; onFocusI
             text={it.text}
             icon={it.icon}
             avatar={!!it.avatar}
+            tight={tight}
             selected={it.sel}
             showSelected={focusIndex < 0 || focusIndex === i}
             preferred={focusSelected && it.sel}
@@ -130,8 +150,11 @@ function Avatar({ size }: { size: number }) {
   );
 }
 
-function NavPill({ text, icon, avatar, selected, showSelected, preferred, onPress, onFocused, onBlurred }: {
-  text: string; icon: IconName | null; avatar: boolean; selected: boolean; showSelected: boolean; preferred: boolean;
+/** How narrow the menu had to become, by its words: right from the first moment on the next page */
+const menuTight = new Map<string, number>();
+
+function NavPill({ text, icon, avatar, tight = 0, selected, showSelected, preferred, onPress, onFocused, onBlurred }: {
+  text: string; icon: IconName | null; avatar: boolean; tight?: number; selected: boolean; showSelected: boolean; preferred: boolean;
   onPress: () => void; onFocused?: () => void; onBlurred?: () => void;
 }) {
   const P = usePalette();
@@ -149,7 +172,7 @@ function NavPill({ text, icon, avatar, selected, showSelected, preferred, onPres
               height: dp(40),
               borderRadius: dp(22),
               overflow: 'hidden',
-              paddingHorizontal: dp(16),
+              paddingHorizontal: dp(tight === 0 ? 16 : 10),
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
@@ -166,10 +189,10 @@ function NavPill({ text, icon, avatar, selected, showSelected, preferred, onPres
                     : undefined),
             }}
           >
-            {avatar ? <Avatar size={26} /> : icon ? <Icon name={icon} size={20} color={tint} /> : null}
+            {avatar ? <Avatar size={26} /> : icon && tight < 2 ? <Icon name={icon} size={tight === 0 ? 20 : 18} color={tint} /> : null}
             <Text
               numberOfLines={1}
-              style={[NovaType.Button, { color: tint, marginLeft: dp(8), lineHeight: dp(22), includeFontPadding: false, ...(focused || selected ? W[600] : W[400]) }]}
+              style={[NovaType.Button, { color: tint, marginLeft: avatar || (icon && tight < 2) ? dp(tight === 0 ? 8 : 6) : 0, lineHeight: dp(22), includeFontPadding: false, ...(focused || selected ? W[600] : W[400]) }, tight >= 3 ? { fontSize: (NovaType.Button.fontSize ?? sp(15)) * 0.86 } : null]}
             >
               {text}
             </Text>

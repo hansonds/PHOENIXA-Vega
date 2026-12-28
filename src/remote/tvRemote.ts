@@ -4,7 +4,10 @@ import { prefs } from '../data/prefs';
 import { nav } from '../nav/navigator';
 import { pressBack } from '../nav/back';
 import { VoiceSearch } from '../search/voiceSearch';
-import { heardElsewhere, setOtherMessages } from '../syncplay/syncplay';
+import { SyncPlay, heardElsewhere, setOtherMessages } from '../syncplay/syncplay';
+import { LiveTv } from '../live/liveTv';
+import { ServerMessages } from '../data/serverMessages';
+import { setPendingSelection } from '../player/launcher';
 
 /**
  * While PHOENIXA is on the screen it stays connected to the server, so a phone signed in as the same person
@@ -143,7 +146,7 @@ function command(m: any) {
       general(String(d.Name ?? ''), d.Arguments ?? {});
       return;
     case 'Playstate': {
-      if (top !== 'Player') return;
+      if (top !== 'Player' && top !== 'LivePlayer') return;
       const c = String(d.Command ?? '');
       if (c === 'Stop') {
         players.size ? players.forEach(l => l('Stop', d)) : nav.back();
@@ -156,8 +159,18 @@ function command(m: any) {
       const ids: string[] = d.ItemIds ?? [];
       const id = ids[d.StartIndex ?? 0];
       if (!id || (d.PlayCommand ?? 'PlayNow') !== 'PlayNow') return;
-      const start = Number(d.StartPositionTicks) || 0;
-      if (top === 'Player') nav.back();
+      const start = d.StartPositionTicks == null ? 0 : Number(d.StartPositionTicks) || 0;
+      // This TV is in a watch party: it starts for the whole group
+      if (SyncPlay.inGroup) {
+        api.item(id).then(it => SyncPlay.playForEveryone(it)).catch(() => {});
+        return;
+      }
+      // Play on TV from the phone: with the version, sound and subtitles chosen there
+      const index = (k: string) => (d[k] == null ? null : Number(d[k]));
+      const sel = { mediaSourceId: d.MediaSourceId ? String(d.MediaSourceId) : null, audioIndex: index('AudioStreamIndex'), subtitleIndex: index('SubtitleStreamIndex') };
+      setPendingSelection(sel.mediaSourceId != null || sel.audioIndex != null || sel.subtitleIndex != null ? sel : null);
+      // One thing plays at a time
+      if (top === 'Player' || top === 'LivePlayer') nav.back();
       nav.push({ kind: 'Player', itemId: id, startTicks: start });
       return;
     }
@@ -165,7 +178,7 @@ function command(m: any) {
 }
 
 function leavePlayer() {
-  if (nav.current.kind === 'Player') nav.back();
+  if (nav.current.kind === 'Player' || nav.current.kind === 'LivePlayer') nav.back();
 }
 
 function general(name: string, args: any) {
@@ -181,6 +194,11 @@ function general(name: string, args: any) {
       VoiceSearch.open(null, false);
       break;
     case 'SendString': {
+      // A playlist sent from the phone (Settings → IPTV M3U)
+      if (String(args.PhoenixaPlaylist ?? '').trim()) {
+        LiveTv.fromPhone(String(args.PhoenixaPlaylist), String(args.PhoenixaPlaylistName ?? '')).then(say => ServerMessages.say(say));
+        break;
+      }
       const q = String(args.String ?? '').trim().slice(0, 120);
       if (q) VoiceSearch.open(q, false);
       break;

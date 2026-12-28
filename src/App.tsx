@@ -22,6 +22,9 @@ import { HomeScreen, homeState } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { PlayerScreen } from './player/PlayerScreen';
 import { SeasonsScreen } from './screens/SeasonsScreen';
+import { LiveGroupScreen, LiveTvScreen, PlaylistsScreen } from './live/LiveScreens';
+import { LivePlayerScreen } from './live/LivePlayerScreen';
+import { LiveTv } from './live/liveTv';
 import { APP_VERSION, AboutScreen, SettingsScreen } from './screens/SettingsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { DetailScreen } from './screens/DetailScreen';
@@ -65,6 +68,11 @@ export function App() {
     const stopLang = onLanguage(() => setLangKey(k => k + 1));
     // A phone signed in as the same person can be this TV's remote (through the server)
     const stopRemote = startTvRemote();
+    // Live TV the server has for this person: at once as last time, then asked now and every few minutes
+    LiveTv.load().then(() => LiveTv.askServer());
+    const liveAsk = setInterval(() => {
+      if (AppState.currentState === 'active') LiveTv.askServer();
+    }, 180000);
     // Back in the app: send positions that are still waiting (does nothing when there are none)
     const appState = AppState.addEventListener('change', s => {
       if (s === 'active') {
@@ -78,6 +86,7 @@ export function App() {
       stopBack();
       stopLang();
       stopRemote();
+      clearInterval(liveAsk);
       appState.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -195,6 +204,8 @@ function freshSession() {
   ServerMessages.clear();
   homeState.reset();
   nav.clearSession();
+  // Live TV the server has for this person
+  setTimeout(() => LiveTv.askServer(), 500);
 }
 
 /** Leaves a watch party while still signed in as the person who joined it (before any switch) */
@@ -267,6 +278,14 @@ function renderScreen(s: Screen, active: boolean) {
       return <AboutScreen />;
     case 'Seasons':
       return <SeasonsScreen active={active} />;
+    case 'LiveTv':
+      return <LiveTvScreen active={active} />;
+    case 'LiveGroup':
+      return <LiveGroupScreen name={s.name} active={active} />;
+    case 'Playlists':
+      return <PlaylistsScreen active={active} />;
+    case 'LivePlayer':
+      return <LivePlayerScreen index={s.index} active={active} />;
     case 'Dashboard':
       return <DashboardScreen active={active} />;
     case 'Lib':

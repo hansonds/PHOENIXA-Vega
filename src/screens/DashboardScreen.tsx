@@ -5,6 +5,8 @@
  * Torvia setting. Ported from Android PHOENIXA 2.5.0 (ui/screens/DashboardScreen.kt), TV layout:
  * a side menu on the left, the chosen part on the right.
  */
+import { LiveTv, channelCount } from '../live/liveTv';
+import { tr } from '../i18n';
 import React, { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View, findNodeHandle } from 'react-native';
 import { Text } from '../components/Text';
@@ -35,7 +37,7 @@ import { SIDE } from '../theme/uiScale';
 
 /** Which part of the dashboard was open, kept while you visit other pages */
 const DashMemory = { tab: 0, torviaPart: 0 };
-const TORVIA_PARTS = ['Overview', 'Library & playback', 'Search & Add', 'Notifications', 'Version'];
+const TORVIA_PARTS = ['Overview', 'Library & playback', 'Search & Add', 'Notifications', 'Live TV', 'Version'];
 
 type Notice = { text: string; ok: boolean } | null;
 const errText = (e: any, fallback = "Couldn't load") => e?.message || fallback;
@@ -2544,6 +2546,7 @@ function TorviaTab({ t, part, reload }: { t: TorviaAdminInfo; part: number; relo
         : part === 1 ? <TorviaLibrary st={st} />
         : part === 2 ? <TorviaSearchPart st={st} />
         : part === 3 ? <TorviaPushPart st={st} t={t} />
+        : part === 4 ? <TorviaLivePart st={st} />
         : <SectionBody><TorviaVersion t={t} reload={reload} /></SectionBody>}
     </View>
   );
@@ -2972,6 +2975,114 @@ function TorviaSearchPart({ st }: { st: TorviaEdit }) {
 }
 
 // ---------- Notifications (push) and messages ----------
+
+// ---------- Live TV: up to five playlists, and who gets them (Android 2.7.x) ----------
+
+function TorviaLivePart({ st }: { st: TorviaEdit }) {
+  const P = usePalette();
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const c0 = useStatus();
+  const c1 = useStatus();
+  const c2 = useStatus();
+  const c3 = useStatus();
+  const c4 = useStatus();
+  const checks = [c0, c1, c2, c3, c4];
+  useEffect(() => {
+    full.users().then(setUsers).catch(() => {});
+  }, []);
+  // Saved: your own Live TV shows it right away
+  useEffect(() => {
+    if (st.saved > 0) LiveTv.askServer();
+  }, [st.saved]);
+  if (!st.cfg || !Object.prototype.hasOwnProperty.call(st.cfg, 'LivePlaylists')) {
+    return <SectionBody><Note notice={{ text: tr('Live TV playlists need Torvia 2.0.0.6 or newer. Update Torvia first.'), ok: false }} /></SectionBody>;
+  }
+  // Each playlist keeps its place: an empty one in the middle stays empty
+  const parsed = st.ids('LivePlaylists').map(x => {
+    try {
+      return typeof x === 'string' ? JSON.parse(x) : x;
+    } catch {
+      return {};
+    }
+  });
+  const rawList = st.raw('LivePlaylists');
+  const objs: any[] = Array.isArray(rawList) ? rawList.map((o: any, i: number) => (o && typeof o === 'object' ? o : parsed[i] ?? {})) : [];
+  const slots = Array.from({ length: 5 }, (_, i) => objs[i] ?? {});
+  const set = (i: number, name?: string, url?: string, on?: boolean) => {
+    const l = slots.map((o, n) => {
+      const me = n === i;
+      return { Name: me && name !== undefined ? name : String(o.Name ?? ''), Url: me && url !== undefined ? url : String(o.Url ?? ''), Enabled: me && on !== undefined ? on : o.Enabled === true };
+    });
+    while (l.length && !l[l.length - 1].Name && !l[l.length - 1].Url && !l[l.length - 1].Enabled) l.pop();
+    st.set('LivePlaylists', l);
+  };
+  const allowed = st.ids('LiveAllowedUserIds');
+  return (
+    <SectionBody>
+      <Hint text={tr('M3U playlists you add here show as Live TV for the people you choose, on all their devices. The links stay on the server.')} />
+      {slots.map((o, i) => {
+        const url = String(o.Url ?? '');
+        const nm = String(o.Name ?? '').trim();
+        return (
+          <View key={i}>
+            <Label text={tr('Playlist {0}', i + 1) + (nm ? ` · ${nm}` : '')} />
+            <Panel>
+              <TextRow title={tr('Name')} value={String(o.Name ?? '')} onChange={v => set(i, v)} />
+              <View style={{ height: dp(8) }} />
+              {/* A new link is meant to be used: switched on with it */}
+              <TextRow title={tr('M3U link')} value={url} placeholder="https://…" onChange={v => {
+                const u = v.trim();
+                set(i, undefined, u, !url && u ? true : !u ? false : undefined);
+              }} />
+              {url ? (
+                <>
+                  <View style={{ height: dp(8) }} />
+                  <ToggleRow title={tr('Switched on')} checked={o.Enabled === true} onChange={v => set(i, undefined, undefined, v)} />
+                  <View style={{ height: dp(10) }} />
+                  <Buttons gap={10}>
+                    <NovaButton text={tr('Check')} icon="search" compact onPress={() => {
+                      const s = checks[i];
+                      s.setNote(null);
+                      s.setBusy(true);
+                      torviaSettings.checkPlaylist(url)
+                        .then(r => s.setNote(r?.ok ? { text: '✓ ' + channelCount(Number(r.channels ?? 0)), ok: true } : { text: '✕ ' + String(r?.error ?? ''), ok: false }))
+                        .catch(e => s.setNote({ text: '✕ ' + errText(e, ''), ok: false }))
+                        .finally(() => s.setBusy(false));
+                    }} />
+                    <NovaButton text={tr('Remove')} icon="delete_outline" compact onPress={() => {
+                      checks[i].setNote(null);
+                      set(i, '', '', false);
+                    }} />
+                  </Buttons>
+                  <StatusLine st={checks[i]} />
+                </>
+              ) : null}
+            </Panel>
+          </View>
+        );
+      })}
+      <Label text={tr('Who gets them')} />
+      <ToggleRow title={tr('Every user on this server')} checked={st.b('LiveAllowAllUsers')} onChange={v => st.set('LiveAllowAllUsers', v)} />
+      {!st.b('LiveAllowAllUsers') ? (
+        <>
+          <Text style={[NovaType.Label, { color: P.textDim, paddingLeft: dp(4) }]}>{tr("Admins aren't included by themselves: choose them too.")}</Text>
+          <Buttons gap={8}>
+            {users.map(u => {
+              const on = allowed.some(x => sameId(x, u.id));
+              return (
+                <SortChip key={u.id} text={(on ? '✓ ' : '') + u.name + (u.isAdmin ? ' ' + tr('· admin') : '')} selected={on} onPress={() => {
+                  const rest = allowed.filter(x => !sameId(x, u.id));
+                  st.set('LiveAllowedUserIds', on ? rest : [...rest, u.id]);
+                }} />
+              );
+            })}
+          </Buttons>
+        </>
+      ) : null}
+      <SaveBar st={st} />
+    </SectionBody>
+  );
+}
 
 function TorviaPushPart({ st, t }: { st: TorviaEdit; t: TorviaAdminInfo }) {
   const P = usePalette();

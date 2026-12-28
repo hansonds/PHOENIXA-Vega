@@ -21,10 +21,10 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   );
 }
 
-export function SortChip({ text, selected, onPress }: { text: string; selected: boolean; onPress: () => void }) {
+export function SortChip({ text, selected, onPress, hasTVPreferredFocus }: { text: string; selected: boolean; onPress: () => void; hasTVPreferredFocus?: boolean }) {
   const P = usePalette();
   return (
-    <FocusSurface onPress={onPress} radius={18} focusedScale={1.05} borderWidth={0} glow={false}>
+    <FocusSurface onPress={onPress} radius={18} focusedScale={1.05} borderWidth={0} glow={false} hasTVPreferredFocus={hasTVPreferredFocus}>
       {focused => (
         <View
           style={{

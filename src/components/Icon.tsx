@@ -4,6 +4,10 @@ import { dp } from '../theme/scale';
 
 /** Material icons (same set as the Android app), drawn white and tinted to any colour. */
 const ICONS = {
+  live_tv: require('../../assets/icons/live_tv.png'),
+  skip_previous: require('../../assets/icons/skip_previous.png'),
+  format_list_bulleted: require('../../assets/icons/format_list_bulleted.png'),
+  playlist_add: require('../../assets/icons/playlist_add.png'),
   search: require('../../assets/icons/search.png'),
   favorite: require('../../assets/icons/favorite.png'),
   favorite_border: require('../../assets/icons/favorite_border.png'),

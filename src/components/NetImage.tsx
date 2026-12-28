@@ -6,12 +6,13 @@ import { Animated, ImageResizeMode, ImageStyle, StyleProp } from 'react-native';
  * onError lets callers fall back, e.g. to the title text when a logo is missing.
  */
 export function NetImage({
-  uri, style, resizeMode = 'cover', onError, fade = 250,
+  uri, style, resizeMode = 'cover', onError, onLoad, fade = 250,
 }: {
   uri: string | null | undefined;
   style?: StyleProp<ImageStyle>;
   resizeMode?: ImageResizeMode;
   onError?: () => void;
+  onLoad?: () => void;
   fade?: number;
 }) {
   const opacity = useRef(new Animated.Value(0)).current;
@@ -28,7 +29,10 @@ export function NetImage({
       source={{ uri }}
       resizeMode={resizeMode}
       style={[style, { opacity }]}
-      onLoad={() => Animated.timing(opacity, { toValue: 1, duration: fade, useNativeDriver: true }).start()}
+      onLoad={() => {
+        Animated.timing(opacity, { toValue: 1, duration: fade, useNativeDriver: true }).start();
+        onLoad?.();
+      }}
       onError={() => {
         setFailed(true);
         onError?.();

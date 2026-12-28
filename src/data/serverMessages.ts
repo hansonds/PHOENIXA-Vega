@@ -92,6 +92,12 @@ export const ServerMessages = {
     };
   },
 
+  /** A note of PHOENIXA's own in the same banner (e.g. a playlist sent from the phone) */
+  say(body: string) {
+    queue = [...queue, { id: `local-${Date.now()}`, title: 'PHOENIXA', body } as ServerMsg];
+    emit();
+  },
+
   dismiss(id: string) {
     queue = queue.filter(m => m.id !== id);
     emit();

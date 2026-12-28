@@ -6,6 +6,10 @@ import { SyncPlay, sameId } from '../syncplay/syncplay';
 
 /** Last selection chosen on a details page, handed to the player (Android passes it in the Intent). */
 export let pendingSelection: PlaySelection | null = null;
+/** A phone's Play on TV with its own version, audio and subtitles */
+export function setPendingSelection(sel: PlaySelection | null) {
+  pendingSelection = sel;
+}
 
 /** Plays a movie/episode directly; for a series or season it finds the next episode to watch. */
 /** A Play press is being worked out (finding the episode): a second press meanwhile does nothing */
@@ -61,6 +65,8 @@ async function startPlay(item: Item, fromStart: boolean, sel: PlaySelection | nu
     // What this TV remembers comes first: the page may still show the position from before
     const kept = WatchPosition.resumeMs(target.id);
     const startTicks = fromStart ? 0 : kept !== null ? kept * 10000 : target.played ? 0 : target.playbackPositionTicks;
+    // One thing plays at a time: a channel still on ends
+    if (nav.current.kind === 'LivePlayer') nav.back();
     nav.push({ kind: 'Player', itemId: target.id, startTicks });
   } catch (e: any) {
     onError?.(e?.message ?? 'Playback failed');

@@ -102,6 +102,9 @@ export const torviaSettings = {
     return str(o, 'message') || (bool(o, 'deletedFromTorBox') ? 'Removed, and deleted from TorBox.' : 'Removed.');
   },
 
+  /** Can the server read this playlist? { ok, channels } or { ok: false, error } */
+  checkPlaylist: async (url: string): Promise<any> => parse(await send('POST', '/TorviaLive/Admin/Check', { url })),
+
   pushStatus: () => get('/TorviaPush/Admin/Status'),
   /** true = sent to your devices; false = you have no registered devices */
   async pushTest(): Promise<boolean> {

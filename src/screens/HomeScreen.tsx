@@ -403,23 +403,22 @@ export function HomeScreen({ active }: { active: boolean }) {
     <View style={{ flex: 1 }}>
       <BackdropLayer uri={heroItem ? api.backdrop(heroItem) : null} kenBurns={false} dim={heroArea ? 0 : 0.5} />
 
-      {/* Festival days: decoration between the picture and the words; a soft shade keeps the words readable */}
+      {/* Festival days: the words have no panel; a soft shade keeps them readable */}
       {fest && heroItem ? (
-        <>
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute', left: 0, right: 0, top: 0, height: dp(90) + heroH, opacity: heroArea ? 1 : 0,
-              experimental_backgroundImage: 'linear-gradient(to right, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.58) 46%, rgba(0,0,0,0.36) 66%, rgba(0,0,0,0) 90%)',
-            }}
-          />
-          <SeasonLayer fest={fest} on={heroArea && active} style={{ bottom: undefined, height: dp(90) + heroH }} />
-        </>
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute', left: 0, right: 0, top: 0, height: dp(90) + heroH, opacity: heroArea ? 1 : 0,
+            experimental_backgroundImage: 'linear-gradient(to right, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.58) 46%, rgba(0,0,0,0.36) 66%, rgba(0,0,0,0) 90%)',
+          }}
+        />
       ) : null}
 
       <View style={{ flex: 1 }}>
-        {/* Top bar stays put, always reachable with UP */}
-        <TopNav selected={{ kind: 'Home' }} onFocusInside={() => setHero(true)} />
+        {/* Top bar stays put, always reachable with UP (in front of the festival decoration: the menu is always clear) */}
+        <View style={{ zIndex: 2 }}>
+          <TopNav selected={{ kind: 'Home' }} onFocusInside={() => setHero(true)} />
+        </View>
 
         <ScrollView
           ref={scrollRef}
@@ -436,7 +435,6 @@ export function HomeScreen({ active }: { active: boolean }) {
         >
           {heroItem ? (
             <View style={{ height: heroH, justifyContent: 'flex-end', paddingHorizontal: dp(SIDE) }}>
-              {fest ? <SeasonGreeting fest={fest} style={{ position: 'absolute', top: dp(10), right: dp(SIDE) }} /> : null}
               {/* room: the banner minus the buttons row below it */}
               <HeroInfo item={heroItem} room={heroH - dp(18) - dp(70)} glass={!fest} />
               <View style={{ height: dp(18) }} />
@@ -524,6 +522,15 @@ export function HomeScreen({ active }: { active: boolean }) {
             </View>
           ))}
         </ScrollView>
+        {/* Festival days: the decoration passes in front of the banner's words, behind the menu; the greeting in front of it all */}
+        {fest && heroItem ? (
+          <>
+            <SeasonLayer fest={fest} on={heroArea && active} style={{ bottom: undefined, height: dp(90) + heroH, zIndex: 1 }} />
+            {heroArea ? (
+              <SeasonGreeting fest={fest} style={{ position: 'absolute', top: dp(90) + dp(10), right: dp(SIDE), zIndex: 3 }} />
+            ) : null}
+          </>
+        ) : null}
       </View>
       {active && Season.trial ? <SeasonTrialNotice onEnd={endTrial} /> : null}
     </View>

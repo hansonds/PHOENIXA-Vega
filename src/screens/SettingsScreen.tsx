@@ -4,6 +4,7 @@ import { Text } from '../components/Text';
 import { prefs } from '../data/prefs';
 import { LANGUAGES, chooseLanguage, languageCode, tr } from '../i18n';
 import { Season } from '../season/season';
+import { LiveTv } from '../live/liveTv';
 import { admin } from '../data/admin';
 import { api } from '../data/jellyfin';
 import { nav } from '../nav/navigator';
@@ -153,6 +154,13 @@ export function SettingsScreen({ onSignOut, active }: { onSignOut: () => void; a
             onPress={() => nav.push({ kind: 'Player', itemId: PLAYER_TEST_ID, startTicks: 0 })}
           />
 
+          <SectionLabel text="Live TV" />
+          <SettingRow
+            title="IPTV M3U"
+            sub="Add your own M3U playlists. The active one shows as Live TV, for everyone who uses PHOENIXA on this device"
+            value={LiveTv.active?.name ?? LiveTv.shared[0]?.name ?? (LiveTv.playlists.length ? tr('Off') : tr('Add'))}
+            onPress={() => nav.push({ kind: 'Playlists' })}
+          />
           <SectionLabel text="Appearance" />
           <SettingRow
             ref={langRowRef}
