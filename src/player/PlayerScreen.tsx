@@ -12,7 +12,7 @@ import { prefs } from '../data/prefs';
 import { useBack } from '../nav/back';
 import { nav } from '../nav/navigator';
 import { FocusSurface } from '../components/FocusSurface';
-import { requestFocus } from '../components/focus';
+import { requestFocus, useRemoteTarget } from '../components/focus';
 import { Icon, IconName } from '../components/Icon';
 import { NetImage } from '../components/NetImage';
 import { TitleOrLogo } from '../components/TitleOrLogo';
@@ -21,7 +21,7 @@ import { SidePanel } from '../components/OptionSheet';
 import { PauseScreensaver } from './PauseScreensaver';
 import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
-import { onRemotePlaystate } from '../remote/tvRemote';
+import { onRemoteKey, onRemotePlaystate } from '../remote/tvRemote';
 import { heavyAv1, isDts, isUnplayableAudio, tooBig, tooBigText } from './deviceProfile';
 import { Adjusting, Cue, SUB_COLOURS, SubAdjustBox, SubLook, SubtitleLayer, cuesAt, loadCues, stepSubtitle } from './SubtitleLayer';
 import { pendingSelection } from './launcher';
@@ -1196,6 +1196,27 @@ function PlayerSession({
     if (!active) return;
     return onRemotePlaystate((c, d) => remoteRef.current(c, d));
   }, [active]);
+
+  // The phone's arrows while the controls are hidden: the same as the TV remote's
+  useEffect(() => {
+    if (!active) return;
+    return onRemoteKey(dir => {
+      const st = stateRef.current;
+      if (st.overlay || st.panel !== 'none' || st.error || adjustingRef.current || saverRef.current) return false;
+      if (dir === 'left' || dir === 'right') {
+        seekBy(dir === 'left' ? -10000 : 10000);
+        setSeekFlash(x => x + 1);
+      } else setOverlay(true);
+      return true;
+    });
+  });
+
+  // The phone as the remote: its OK on the hidden controls = OK here
+  useRemoteTarget(rootRef, () => {
+    if (adjustingRef.current) return;
+    togglePlay();
+    setOverlay(true);
+  });
 
   useBack(active, () => {
     if (adjustingRef.current) {

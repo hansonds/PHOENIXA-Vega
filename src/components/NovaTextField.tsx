@@ -2,6 +2,7 @@ import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleProp, TextInput, View, ViewStyle } from 'react-native';
 import { Text } from './Text';
 import { translateShown } from '../i18n';
+import { useRemoteTarget } from './focus';
 import { Pressable } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
 import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
@@ -38,6 +39,7 @@ export function NovaTextField({ value, onChangeText, label, placeholder = '', pa
   const displayRef = useRef<any>(null);
   const inputRef = useRef<TextInput>(null);
   const [editing, setEditing] = useState(false);
+  useRemoteTarget(displayRef, () => setEditing(true));
   const [displayFocused, setDisplayFocused] = useState(false);
   const [editFocused, setEditFocused] = useState(false);
   const wasEditing = useRef(false);

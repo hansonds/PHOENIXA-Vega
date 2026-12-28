@@ -3,13 +3,13 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { KeplerVideoSurfaceView, VideoPlayer } from '@amazon-devices/react-native-w3cmedia';
 import { Text } from '../components/Text';
-import { requestFocus } from '../components/focus';
+import { requestFocus, useRemoteTarget } from '../components/focus';
 import { SidePanel } from '../components/OptionSheet';
 import { NovaButton, NovaLoader } from '../components/Widgets';
 import { tr } from '../i18n';
 import { useBack } from '../nav/back';
 import { nav } from '../nav/navigator';
-import { onRemotePlaystate } from '../remote/tvRemote';
+import { onRemoteKey, onRemotePlaystate } from '../remote/tvRemote';
 import { deviceProfile } from '../player/deviceProfile';
 import { PlayButton, RoundIcon } from '../player/PlayerScreen';
 import { dp } from '../theme/scale';
@@ -387,6 +387,21 @@ export function LivePlayerScreen({ index: startIndex, active }: { index: number;
     if (!active) return;
     return onRemotePlaystate(cmd => remoteRef.current(cmd));
   }, [active]);
+
+  useRemoteTarget(rootRef, () => setOverlay(true));
+  // The phone's arrows while the buttons are hidden: the same as the TV remote's
+  useEffect(() => {
+    if (!active) return;
+    return onRemoteKey(dir => {
+      const st = stateRef.current;
+      if (st.overlay || st.side !== 'none' || st.trouble) return false;
+      if (dir === 'up') step(-1);
+      else if (dir === 'down') step(1);
+      else if (dir === 'left') setSide('channels');
+      else setOverlay(true);
+      return true;
+    });
+  });
 
   useBack(active, () => {
     if (side !== 'none') setSide('none');

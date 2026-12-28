@@ -3,6 +3,7 @@ import { api } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
 import { nav } from '../nav/navigator';
 import { pressBack } from '../nav/back';
+import { remoteMove, remoteSelect } from '../components/focus';
 import { VoiceSearch } from '../search/voiceSearch';
 import { SyncPlay, heardElsewhere, setOtherMessages } from '../syncplay/syncplay';
 import { LiveTv } from '../live/liveTv';
@@ -23,6 +24,16 @@ export function onRemotePlaystate(l: Listener): () => void {
   players.add(l);
   return () => {
     players.delete(l);
+  };
+}
+
+/** A player that uses the arrows itself (seeking, changing channel) while its buttons are hidden: true = done */
+type KeyListener = (dir: 'up' | 'down' | 'left' | 'right') => boolean;
+const keyListeners = new Set<KeyListener>();
+export function onRemoteKey(l: KeyListener): () => void {
+  keyListeners.add(l);
+  return () => {
+    keyListeners.delete(l);
   };
 }
 
@@ -103,7 +114,8 @@ function open() {
 function introduce() {
   const body = {
     PlayableMediaTypes: ['Video'],
-    SupportedCommands: ['Back', 'GoHome', 'GoToSearch', 'SendString', 'DisplayContent'],
+    // (The arrows and OK too: Android PHOENIXA on the phone shows this TV as its remote only when it has them)
+    SupportedCommands: ['MoveUp', 'MoveDown', 'MoveLeft', 'MoveRight', 'Select', 'Back', 'GoHome', 'GoToSearch', 'SendString', 'DisplayContent'],
     SupportsMediaControl: true,
   };
   api.raw('POST', '/Sessions/Capabilities/Full', body).catch(() => {});
@@ -182,7 +194,16 @@ function leavePlayer() {
 }
 
 function general(name: string, args: any) {
+  const move = ({ MoveUp: 'up', MoveDown: 'down', MoveLeft: 'left', MoveRight: 'right' } as const)[name as 'MoveUp'];
+  if (move) {
+    for (const l of keyListeners) if (l(move)) return;
+    remoteMove(move);
+    return;
+  }
   switch (name) {
+    case 'Select':
+      remoteSelect();
+      break;
     case 'Back':
       pressBack();
       break;

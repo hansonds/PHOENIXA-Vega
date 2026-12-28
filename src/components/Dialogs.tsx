@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { FocusManager, TVFocusGuideView } from '@amazon-devices/react-native-kepler';
 import { useBack } from '../nav/back';
+import { FocusLayer, newFocusLayer } from './focus';
 import { dp } from '../theme/scale';
 import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
 import { IconName } from './Icon';
@@ -37,7 +38,9 @@ export function DialogFrame({ onDismiss, children }: { onDismiss: () => void; ch
     };
     setTimeout(again, 100);
   }, [before]);
+  const [layer] = useState(newFocusLayer);
   return (
+    <FocusLayer.Provider value={layer}>
     <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(P.bgDeep, 0.78), alignItems: 'center', justifyContent: 'center' }]}>
       <TVFocusGuideView
         trapFocusUp
@@ -51,6 +54,7 @@ export function DialogFrame({ onDismiss, children }: { onDismiss: () => void; ch
         {children}
       </TVFocusGuideView>
     </View>
+    </FocusLayer.Provider>
   );
 }
 

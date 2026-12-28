@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { TVFocusGuideView } from '@amazon-devices/react-native-kepler';
@@ -6,6 +6,7 @@ import { useBack } from '../nav/back';
 import { dp, sp } from '../theme/scale';
 import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { FocusSurface } from './FocusSurface';
+import { FocusLayer, newFocusLayer } from './focus';
 import { Icon } from './Icon';
 
 export interface SheetOption {
@@ -52,7 +53,9 @@ export function SidePanel({ title, detail, header, empty, width, options, onSele
 }) {
   const P = usePalette();
   const first = Math.max(0, options.findIndex(o => o.selected));
+  const [layer] = useState(newFocusLayer);
   return (
+    <FocusLayer.Provider value={layer}>
     <TVFocusGuideView
       trapFocusUp
       trapFocusDown
@@ -82,6 +85,7 @@ export function SidePanel({ title, detail, header, empty, width, options, onSele
         ))}
       </ScrollView>
     </TVFocusGuideView>
+    </FocusLayer.Provider>
   );
 }
 

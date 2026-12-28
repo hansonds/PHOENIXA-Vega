@@ -2,6 +2,7 @@ import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Pressable } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
+import { useRemoteTarget } from './focus';
 
 export interface FocusSurfaceProps {
   onPress?: () => void;
@@ -45,6 +46,14 @@ export function FocusSurface({
     onPress, style, radius = 14, focusedScale = 1.10, borderWidth = 2.5, decorate = true,
     hasTVPreferredFocus, onFocused, onBlurred, nextFocusUp, nextFocusDown, nextFocusLeft, nextFocusRight, children, ref }: FocusSurfaceProps & { ref?: React.Ref<any> }) {
   const [focused, setFocused] = useState(false);
+  // (The phone as the remote finds it too)
+  const own = useRef<any>(null);
+  useRemoteTarget(own, onPress);
+  const setRef = (v: any) => {
+    own.current = v;
+    if (typeof ref === 'function') ref(v);
+    else if (ref) (ref as any).current = v;
+  };
   const [width, setWidth] = useState(0);
   // The glass layers exist only while highlighted (and while fading out): long grids stay light
   const [showGlass, setShowGlass] = useState(false);
@@ -80,7 +89,7 @@ export function FocusSurface({
 
   return (
     <Pressable
-      ref={ref}
+      ref={setRef}
       onPress={onPress}
       onFocus={() => {
         setFocused(true);
