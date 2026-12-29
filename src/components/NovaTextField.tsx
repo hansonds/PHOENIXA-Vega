@@ -3,6 +3,7 @@ import { StyleProp, TextInput, View, ViewStyle } from 'react-native';
 import { Text } from './Text';
 import { translateShown } from '../i18n';
 import { useRemoteTarget } from './focus';
+import { RemoteField, remoteFieldChosen, remoteFieldLeft } from '../remote/remoteField';
 import { Pressable } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
 import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
@@ -44,6 +45,29 @@ export function NovaTextField({ value, onChangeText, label, placeholder = '', pa
   const [editFocused, setEditFocused] = useState(false);
   const wasEditing = useRef(false);
   const focused = displayFocused || editFocused;
+
+  // A phone that is this TV's remote can type here (Android PHOENIXA's keyboard on the phone)
+  const latest = useRef({ onChangeText, onSubmit });
+  latest.current = { onChangeText, onSubmit };
+  const open = displayFocused || editing;
+  useEffect(() => {
+    if (!open) return;
+    const f: RemoteField = {
+      label: translateShown(label || placeholder),
+      password,
+      editing,
+      set: (text: string) => {
+        if (editing) inputRef.current?.blur();
+        latest.current.onChangeText(text);
+      },
+      done: () => {
+        setEditing(false);
+        latest.current.onSubmit?.();
+      },
+    };
+    remoteFieldChosen(f);
+    return () => remoteFieldLeft(f);
+  }, [open, editing, label, placeholder, password]);
 
   useImperativeHandle(ref, () => ({
     focus: () => requestFocus(displayRef, 30),

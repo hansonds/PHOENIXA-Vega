@@ -18,6 +18,8 @@ export function SearchScreen({ active = true }: { active?: boolean }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
+  // (What was really searched for: "No results" only for that, not while the next one is still on its way)
+  const [searched, setSearched] = useState('');
   const fieldRef = useRef<NovaTextFieldHandle>(null);
   const [fromNav] = useState(() => nav.focusNavOnEnter);
 
@@ -43,6 +45,8 @@ export function SearchScreen({ active = true }: { active?: boolean }) {
       fieldRef.current?.focus();
     }
     if (a.listen) setTimeout(listen, 150);
+    // The remote's Search button (also the phone's): to the box, also from among the results
+    else if (!a.query) [150, 300, 450].forEach(ms => setTimeout(() => fieldRef.current?.focus(), ms));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask, active]);
 
@@ -59,9 +63,15 @@ export function SearchScreen({ active = true }: { active?: boolean }) {
       setLoading(true);
       try {
         const r = await api.search(q);
-        if (live) setResults(r);
+        if (live) {
+          setResults(r);
+          setSearched(q);
+        }
       } catch {
-        if (live) setResults([]);
+        if (live) {
+          setResults([]);
+          setSearched(q);
+        }
       } finally {
         if (live) setLoading(false);
       }
@@ -101,7 +111,7 @@ export function SearchScreen({ active = true }: { active?: boolean }) {
       ) : null}
       {loading && results.length === 0 ? (
         <SkeletonGrid padStart={SIDE} padTop={24} />
-      ) : q.length >= 2 && results.length === 0 && !loading ? (
+      ) : q.length >= 2 && results.length === 0 && !loading && searched === q ? (
         <CenterMessage title="No results" subtitle="Try a different title" />
       ) : results.length === 0 ? (
         <CenterMessage title="Find something to watch" subtitle="Start typing a title, actor or genre" />

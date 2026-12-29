@@ -136,6 +136,9 @@ export async function loadPrefs(): Promise<void> {
   }
 }
 
+/** Called with a profile's key when it's signed out or removed here (what was kept for it goes too) */
+export const profileGone = new Set<(key: string) => void>();
+
 class PrefsImpl {
   get language() { return values.language || ''; }
   set language(v: string) { values.language = v; save(); }
@@ -274,12 +277,15 @@ class PrefsImpl {
 
   removeProfile(p: Profile) {
     const key = profileKey(p);
+    if (this.activeKey !== key) profileGone.forEach(f => f(key)); // (signOut tells for the one in use)
     values.profiles = this.profiles.filter(x => profileKey(x) !== key);
     if (this.activeKey === key) this.signOut();
     else save();
   }
 
   signOut() {
+    const was = this.activeKey;
+    if (was) profileGone.forEach(f => f(was));
     values.userId = null;
     values.token = null;
     values.userName = null;

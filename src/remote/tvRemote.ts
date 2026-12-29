@@ -3,6 +3,7 @@ import { api } from '../data/jellyfin';
 import { prefs } from '../data/prefs';
 import { nav } from '../nav/navigator';
 import { pressBack } from '../nav/back';
+import { onRemoteFieldChange, remoteField } from './remoteField';
 import { remoteMove, remoteSelect } from '../components/focus';
 import { VoiceSearch } from '../search/voiceSearch';
 import { SyncPlay, heardElsewhere, setOtherMessages } from '../syncplay/syncplay';
@@ -117,6 +118,11 @@ function introduce() {
     // (The arrows and OK too: Android PHOENIXA on the phone shows this TV as its remote only when it has them)
     SupportedCommands: ['MoveUp', 'MoveDown', 'MoveLeft', 'MoveRight', 'Select', 'Back', 'GoHome', 'GoToSearch', 'SendString', 'DisplayContent'],
     SupportsMediaControl: true,
+    // (The one free text of a device that others see: which text box is chosen here, never what's in it)
+    AppStoreUrl: (() => {
+      const f = remoteField();
+      return f ? `phoenixa-typing|${f.editing ? 1 : 0}|${f.password ? 1 : 0}|${f.label}` : '';
+    })(),
   };
   api.raw('POST', '/Sessions/Capabilities/Full', body).catch(() => {});
 }
@@ -215,6 +221,15 @@ function general(name: string, args: any) {
       VoiceSearch.open(null, false);
       break;
     case 'SendString': {
+      // Typed on the phone: into the text box that's chosen here
+      if (args.PhoenixaText !== undefined || args.PhoenixaDone !== undefined) {
+        const f = remoteField();
+        if (f) {
+          if (args.PhoenixaText !== undefined) f.set(String(args.PhoenixaText).slice(0, 4000));
+          if (String(args.PhoenixaDone) === 'true') setTimeout(() => f.done(), 0);
+        }
+        break;
+      }
       // A playlist sent from the phone (Settings → IPTV M3U)
       if (String(args.PhoenixaPlaylist ?? '').trim()) {
         LiveTv.fromPhone(String(args.PhoenixaPlaylist), String(args.PhoenixaPlaylistName ?? '')).then(say => ServerMessages.say(say));
@@ -236,6 +251,9 @@ function general(name: string, args: any) {
 
 /** Starts with the app: connected while PHOENIXA is in front, closed when it goes to the background */
 export function startTvRemote(): () => void {
+  onRemoteFieldChange(() => {
+    if (ws && ws.readyState === 1) introduce();
+  });
   setOtherMessages(command);
   looking = setInterval(look, 5000);
   setTimeout(look, 1500);

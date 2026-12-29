@@ -1,4 +1,4 @@
-import React, { useEffect, useReducer, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Text } from '../components/Text';
 import { FocusSurface } from '../components/FocusSurface';
@@ -10,10 +10,11 @@ import { NovaTextField } from '../components/NovaTextField';
 import { PageHeader, SortChip } from '../components/PageHeader';
 import { TopNav } from '../components/TopNav';
 import { CenterMessage, NovaButton, NovaLoader } from '../components/Widgets';
-import { tr } from '../i18n';
+import { languageCode, tr } from '../i18n';
+import { GroupArt, groupBorder, groupLooks } from './GroupArt';
 import { nav } from '../nav/navigator';
 import { SCREEN_W, dp } from '../theme/scale';
-import { Fixed, NovaType, alpha, grad, usePalette } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette } from '../theme/theme';
 import { SIDE, UiScale, useCardSize } from '../theme/uiScale';
 import { Channel, LiveTv, Playlist, channelCount } from './liveTv';
 
@@ -35,7 +36,6 @@ export function playChannel(list: Channel[], index: number) {
 export function LiveTvScreen({ active }: { active: boolean }) {
   useLive();
   useCardSize();
-  const P = usePalette();
   const key = LiveTv.source?.key;
   useEffect(() => {
     LiveTv.load().then(() => LiveTv.open());
@@ -46,6 +46,7 @@ export function LiveTvScreen({ active }: { active: boolean }) {
   const groups = LiveTv.groups;
   const sources = LiveTv.sources;
   const src = LiveTv.source;
+  const looks = useMemo(() => groupLooks((groups ?? []).map(g => g.name)), [groups, languageCode()]); // eslint-disable-line react-hooks/exhaustive-deps
   const count = groups ? new Set(groups.flatMap(g => g.channels.map(c => c.url))).size : 0;
 
   const w = UiScale.landscapeWidth * 0.8;
@@ -87,27 +88,25 @@ export function LiveTvScreen({ active }: { active: boolean }) {
         ItemSeparatorComponent={() => <View style={{ height: dp(gap) }} />}
         showsVerticalScrollIndicator={false}
         renderItem={({ item: g, index: i }) => {
-          // PHOENIXA's own colours, a little different from tile to tile
-          const turn = [[0.42, 0.16], [0.3, 0.3], [0.18, 0.42]][i % 3];
+          const look = looks[i];
+          const tw = dp(w);
+          const th = (dp(w) * 9) / 16;
           return (
             <FocusSurface
               onPress={() => nav.push({ kind: 'LiveGroup', name: g.name })}
               radius={16}
               focusedScale={1.05}
               hasTVPreferredFocus={active && i === 0 && sources.length < 2}
-              style={{ width: dp(w), height: (dp(w) * 9) / 16 }}
+              style={{ width: tw, height: th }}
             >
               {focused => (
-                <View
-                  style={{
-                    width: dp(w), height: (dp(w) * 9) / 16, padding: dp(12), backgroundColor: P.surface,
-                    experimental_backgroundImage: grad(`linear-gradient(135deg, ${alpha(P.accent, turn[0] + (focused ? 0.25 : 0))} 0%, ${alpha(P.accent2, turn[1] + (focused ? 0.25 : 0))} 100%)`),
-                  }}
-                >
-                  <Icon name="live_tv" size={20} color="#FFFFFF8C" style={{ position: 'absolute', top: dp(12), right: dp(12) }} />
+                <View style={{ width: tw, height: th, borderRadius: dp(16), borderWidth: dp(1), borderColor: look ? groupBorder(look) : Fixed.stroke, overflow: 'hidden' }}>
+                  {look ? <GroupArt look={look} focused={focused} index={i} w={tw} h={th} /> : null}
                   <View style={{ flex: 1 }} />
-                  <Text raw numberOfLines={2} style={[NovaType.Section, { color: '#FFFFFF' }]}>{g.name}</Text>
-                  <Text raw numberOfLines={1} style={[NovaType.Label, { color: '#FFFFFFBF' }]}>{channelCount(g.channels.length)}</Text>
+                  <View style={{ padding: dp(12) }}>
+                    <Text raw numberOfLines={2} style={[NovaType.Section, { color: '#FFFFFF' }]}>{g.name}</Text>
+                    <Text raw numberOfLines={1} style={[NovaType.Label, { color: '#FFFFFFCC' }]}>{channelCount(g.channels.length)}</Text>
+                  </View>
                 </View>
               )}
             </FocusSurface>

@@ -76,7 +76,11 @@ function SearchTab() {
       setLoading(false);
       return;
     }
-    if (q === memory.lastSearched && results.length && runs === 0) return;
+    // (A search given up half way doesn't count as one still going on)
+    if (q === memory.lastSearched && results.length && runs === 0) {
+      setLoading(false);
+      return;
+    }
     let live = true;
     const t = setTimeout(async () => {
       setLoading(true);

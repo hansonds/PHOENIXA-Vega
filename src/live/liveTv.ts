@@ -178,6 +178,8 @@ class LiveTvImpl {
     } else if (b && [401, 403, 404].includes(b[0])) tv = false;
     const next: FromServer = { profile, shared: list ? this.sharedFrom(list, profile) : this.fromServer.shared, tv: tv ?? this.fromServer.tv };
     if (JSON.stringify(next) === JSON.stringify(this.fromServer)) return;
+    // Playlists taken away or changed: their saved channels go too
+    this.fromServer.shared.filter(o => !next.shared.some(n => n.key === o.key)).forEach(o => AsyncStorage.removeItem(this.key(o.key)).catch(() => {}));
     this.fromServer = next;
     this.serverSaved[profile] = next;
     AsyncStorage.setItem(K + 'server', JSON.stringify(this.serverSaved)).catch(() => {});
@@ -187,6 +189,15 @@ class LiveTvImpl {
       this.open();
     }
     this.changed();
+  }
+
+  /** Signed out or removed here: nothing the server gave them stays on this device */
+  forget(profile: string) {
+    const saved = this.serverSaved[profile];
+    (saved?.shared ?? []).forEach(s => AsyncStorage.removeItem(this.key(s.key)).catch(() => {}));
+    AsyncStorage.removeItem(this.key('jf|' + profile)).catch(() => {});
+    delete this.serverSaved[profile];
+    AsyncStorage.setItem(K + 'server', JSON.stringify(this.serverSaved)).catch(() => {});
   }
 
   private keep(l: Playlist[]) {
@@ -546,7 +557,7 @@ export async function reportLive(what: '' | '/Progress' | '/Stopped', id: string
     await api.call('POST', `/Sessions/Playing${what}`, {
       ItemId: id, MediaSourceId: s.mediaSourceId, PlaySessionId: s.playSessionId, LiveStreamId: s.liveStreamId, CanSeek: false, IsPaused: paused, PlayMethod: 'DirectStream',
     });
-    if (what === '/Stopped' && s.liveStreamId) await api.call('POST', '/LiveStreams/Close?liveStreamId=' + encodeURIComponent(s.liveStreamId));
+    // ("/Stopped" closes the channel's stream too. Closing it once more would take it away from others who watch it)
   } catch {
     // the server will let go by itself
   }

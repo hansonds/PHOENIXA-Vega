@@ -148,6 +148,11 @@ export const full = {
 
   // ---------------------------------------------------------------- libraries
 
+  /** Looks again for what titles don't have yet; what they have stays (Jellyfin's "Search for missing metadata") */
+  async findMissing(itemId: string) {
+    await send('POST', `/Items/${enc(itemId)}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ImageRefreshMode=FullRefresh&ReplaceAllMetadata=false&ReplaceAllImages=false`);
+  },
+
   async libraries(): Promise<VirtualFolder[]> {
     return arr(await get('/Library/VirtualFolders'))
       .map(v => ({

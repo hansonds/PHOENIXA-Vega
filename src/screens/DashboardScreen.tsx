@@ -2710,6 +2710,7 @@ function TorviaLibrary({ st }: { st: TorviaEdit }) {
   const P = usePalette();
   const keySt = useStatus();
   const checkSt = useStatus();
+  const missSt = useStatus();
   const [plan, setPlan] = useState<any>(null);
   const [steps, setSteps] = useState<any[]>([]);
   useEffect(() => {
@@ -2820,6 +2821,44 @@ function TorviaLibrary({ st }: { st: TorviaEdit }) {
         checked={st.b('FoldersByTag')} onChange={v => st.set('FoldersByTag', v)} />
       <ToggleRow title="Usenet downloads" checked={st.b('IncludeUsenet')} onChange={v => st.set('IncludeUsenet', v)} />
       <ToggleRow title="Web downloads" checked={st.b('IncludeWebDownloads')} onChange={v => st.set('IncludeWebDownloads', v)} />
+
+      {/* (Torvia 3.0.0 and later) */}
+      {st.cfg && Object.prototype.hasOwnProperty.call(st.cfg, 'FillTrailers') ? (
+        <>
+          <Label text="Missing details" />
+          <Hint text="When Jellyfin finds none, Torvia looks on TMDB in the title's own language, English and other languages. For all your movie and TV libraries." />
+          <ToggleRow title="Trailers" checked={st.b('FillTrailers')} onChange={v => st.set('FillTrailers', v)} />
+          <ToggleRow title="Posters" checked={st.b('FillPosters')} onChange={v => st.set('FillPosters', v)} />
+          <ToggleRow title="Backdrops" checked={st.b('FillBackdrops')} onChange={v => st.set('FillBackdrops', v)} />
+          <ToggleRow title="Logos" checked={st.b('FillLogos')} onChange={v => st.set('FillLogos', v)} />
+          {/* (Torvia 3.0.1 and later) */}
+          {Object.prototype.hasOwnProperty.call(st.cfg, 'FillBestRated') ? (
+            <ToggleRow
+              title="Indian movies and series: best rated picture in any language"
+              desc={tr('For movies and series made in Malayalam, Tamil, Hindi, Telugu or Kannada, and the pictures switched on above. Other titles use English. New titles get it by themselves; for the ones you have, use Dashboard → Libraries → {0}.', tr('Refresh all details & pictures'))}
+              checked={st.b('FillBestRated')}
+              onChange={v => st.set('FillBestRated', v)}
+            />
+          ) : null}
+          {!st.s('TmdbApiKey').trim() ? <Note notice={{ text: tr('Needs the TMDB API key under Search & Add.'), ok: false }} /> : null}
+          <Text style={[NovaType.Label, { fontSize: sp(12), color: P.textFaint, paddingLeft: dp(4) }]}>Nothing you already have is replaced. New titles are done by themselves.</Text>
+          {/* (Above the button, where the answer is always seen) */}
+          <StatusLine st={missSt} />
+          <Buttons>
+            <NovaButton text="Look for the titles you have" icon="search" compact onPress={() => {
+              const mine = ['FillTrailers', 'FillPosters', 'FillBackdrops', 'FillLogos', 'FillBestRated', 'TmdbApiKey'];
+              if (mine.some(k => st.has(k))) {
+                missSt.setNote({ text: tr('Save your changes first.'), ok: false });
+                return;
+              }
+              missSt.act(tr('Started. With many titles it can take a while.'), async () => {
+                const libs = await full.libraries();
+                for (const l of libs.filter(x => x.type == null || ['movies', 'tvshows', 'mixed'].includes(x.type))) await full.findMissing(l.itemId);
+              });
+            }} />
+          </Buttons>
+        </>
+      ) : null}
 
       <Label text="Name fixes" />
       <Hint text="Only needed when a title comes out wrong. One per line:  text in the TorBox name = Title (Year)" />

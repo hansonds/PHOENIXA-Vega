@@ -5,6 +5,7 @@ import { FocusManager, HWEvent, useHideSplashScreenCallback, useTVEventHandler }
 import { api } from './data/jellyfin';
 import { onLanguage, refreshLanguage } from './i18n';
 import { startTvRemote } from './remote/tvRemote';
+import { profileGone } from './data/prefs';
 import { Profile, loadPrefs, prefs, profileKey } from './data/prefs';
 import { WatchPosition } from './data/watchPosition';
 import { News } from './data/news';
@@ -70,6 +71,8 @@ export function App() {
     const stopRemote = startTvRemote();
     // Live TV the server has for this person: at once as last time, then asked now and every few minutes
     LiveTv.load().then(() => LiveTv.askServer());
+    const forgetLive = (k: string) => LiveTv.forget(k);
+    profileGone.add(forgetLive);
     const liveAsk = setInterval(() => {
       if (AppState.currentState === 'active') LiveTv.askServer();
     }, 180000);
@@ -86,6 +89,7 @@ export function App() {
       stopBack();
       stopLang();
       stopRemote();
+      profileGone.delete(forgetLive);
       clearInterval(liveAsk);
       appState.remove();
     };
@@ -323,6 +327,12 @@ function VoiceRouter() {
     if (!ask) return;
     if (!api.isLoggedIn || top.kind === 'Login' || top.kind === 'Profiles') {
       VoiceSearch.take();
+      return;
+    }
+    // TV: what was playing is left, not kept waiting behind the search (Android 2.7.x)
+    if (top.kind === 'Player' || top.kind === 'LivePlayer') {
+      nav.back();
+      setTimeout(() => nav.push({ kind: 'Search' }), 0);
       return;
     }
     // The Search page takes the words itself (also when it's already open)
