@@ -44,6 +44,7 @@ const emit = () => {
 };
 let version = 0;
 
+const STARTING: Screen = { kind: 'Login' };
 let stack: StackEntry[] = [];
 let libraries: Library[] = [];
 let torviaStatus: TorviaStatus | null = null;
@@ -62,8 +63,9 @@ export const nav = {
   get stack() {
     return stack;
   },
+  /** (Before the first screen is there, while the app starts, it counts as signed out) */
   get current(): Screen {
-    return stack[stack.length - 1].screen;
+    return stack.length ? stack[stack.length - 1].screen : STARTING;
   },
   get libraries() {
     return libraries;

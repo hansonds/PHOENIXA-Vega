@@ -15,7 +15,6 @@ jobs:
     env:
       CI: 'true'
       NONINTERACTIVE: 'true'
-      SKIP_VVD_INSTALL: 'true'
       VEGA_SDK_VERSION: '2.0.15159'
     steps:
       - uses: actions/checkout@v5
@@ -31,6 +30,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y jq lz4
+          sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libxcb-cursor0 libxkbcommon-x11-0 libpulse0 libnss3 libxcomposite1 libxi6 libxtst6
           curl --fail --silent --show-error --location \
             https://sdk-installer.vega.labcollab.net/get_vvm.sh \
             --output "$RUNNER_TEMP/install-vega.sh"
@@ -70,6 +70,17 @@ jobs:
           name: PHOENIXA-vega
           path: out/*.vpkg
           if-no-files-found: error
+
+      # Nothing is published when the app doesn't open
+      - name: Open the app on the virtual device
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sleep 2
+          source "$HOME/vega/env"
+          bash tools/launch-test.sh out/PHOENIXA_x86_64.vpkg
 
       # ---------- Public download: Releases → latest ----------
       - name: Move the 'latest' tag to this build
