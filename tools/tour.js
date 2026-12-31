@@ -1,37 +1,34 @@
-import { AppRegistry, Text, View } from 'react-native';
-import React from 'react';
+import { AppRegistry } from 'react-native';
 import { App } from './src/App';
 import { api } from './src/data/jellyfin';
+import { prefs } from './src/data/prefs';
 import { nav } from './src/nav/navigator';
-let label = 'start', errs = '', tell = () => {};
-const prev = globalThis.ErrorUtils?.getGlobalHandler?.();
-const set = () => globalThis.ErrorUtils?.setGlobalHandler?.((e, f) => { errs += `[${label}] ${f ? 'FATAL ' : ''}${e?.message ?? e} ${String(e?.stack ?? '').slice(0, 300)}\n`; console.error('PHOENIXA TOURERR ' + errs); tell(); });
+import { DashMemory } from './src/screens/DashboardScreen';
+import { LiveTv } from './src/live/liveTv';
+import { chooseLanguage } from './src/i18n';
+const H = 'http://10.0.2.2:8900';
+const post = (k, t) => fetch(H + '/log', { method: 'POST', body: k + ' ' + t }).catch(() => {});
+const str = a => a.map(x => (x?.stack ? x.message + ' ' + String(x.stack).slice(0, 700) : typeof x === 'object' ? JSON.stringify(x)?.slice(0, 300) : String(x))).join(' ');
+['error', 'warn', 'log'].forEach(k => { const o = console[k]; console[k] = (...a) => { post('CONSOLE.' + k, str(a)); o?.(...a); }; });
+const set = () => globalThis.ErrorUtils?.setGlobalHandler?.((e, f) => post('GLOBALERR', (f ? 'FATAL ' : '') + str([e])));
 set(); setTimeout(set, 4000);
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const go = async (n, f) => { label = n; try { await f(); } catch (e) { errs += `[${n}] step: ${e?.message}\n`; } tell(); await wait(9000); };
-(async () => {
-  await wait(9000);
-  await go('home', async () => { await api.login('https://demo.jellyfin.org/stable', 'demo', ''); nav.reset({ kind: 'Home' }); });
-  let movies = [], libs = [];
-  try { movies = await api.getItems(`/Items?userId=${api.userId}&Recursive=true&IncludeItemTypes=Movie&Limit=3&SortBy=SortName`); } catch (e) { errs += 'items ' + e.message; }
-  await go('libraries', async () => { nav.push({ kind: 'Libraries' }); });
-  libs = nav.libraries;
-  if (libs[0]) await go('lib', async () => { nav.push({ kind: 'Lib', library: libs[0] }); });
-  if (movies[0]) await go('detail', async () => { nav.push({ kind: 'Detail', itemId: movies[0].id }); });
-  await go('search', async () => { nav.push({ kind: 'Search' }); });
-  await go('favorites', async () => { nav.push({ kind: 'Favorites' }); });
-  await go('livetv', async () => { nav.push({ kind: 'LiveTv' }); });
-  await go('playlists', async () => { nav.push({ kind: 'Playlists' }); });
-  await go('settings', async () => { nav.push({ kind: 'Settings' }); });
-  await go('seasons', async () => { nav.push({ kind: 'Seasons' }); });
-  await go('about', async () => { nav.push({ kind: 'About' }); });
-  if (movies[0]) await go('player', async () => { nav.push({ kind: 'Player', itemId: movies[0].id, startTicks: 0 }); });
-  await wait(6000);
-  await go('homeagain', async () => { nav.reset({ kind: 'Home' }); });
-  label = 'TOUR DONE'; tell();
-})();
-function Root() {
-  const [, s] = React.useState(0); tell = () => s(x => x + 1);
-  return <View style={{ flex: 1 }}><App /><View pointerEvents="none" style={{ position: 'absolute', left: 4, bottom: 2, right: 4 }}><Text style={{ color: '#0f0', backgroundColor: '#000', fontSize: 13 }}>{label + '\n' + errs.slice(-700)}</Text></View></View>;
-}
-AppRegistry.registerComponent('org.phoenicx.nova.main', () => Root);
+globalThis.HermesInternal?.enablePromiseRejectionTracker?.({ allRejections: true, onUnhandled: (i, e) => post('UNHANDLED', str([e])) });
+let crash = null;
+const run = async c => {
+  if (c.do === 'login') { await api.login(c.base, c.user, c.pass); nav.reset({ kind: 'Home' }); }
+  if (c.do === 'nav') { c.reset ? nav.reset(c.s) : nav.push(c.s); }
+  if (c.do === 'home') nav.reset({ kind: 'Home' });
+  if (c.do === 'dash') { DashMemory.tab = c.tab; DashMemory.torviaPart = c.part ?? 0; nav.reset({ kind: 'Home' }); nav.push({ kind: 'Dashboard' }); }
+  if (c.do === 'm3u') post('M3U', String(await LiveTv.add(c.url, c.name)));
+  if (c.do === 'lang') chooseLanguage(c.code);
+  if (c.do === 'where') post('WHERE', JSON.stringify(nav.stack.map(s => s.screen)));
+};
+let last = 0;
+setInterval(async () => {
+  try {
+    const c = await (await fetch(H + '/cmd.json?' + Date.now())).json();
+    if (c.n > last) { last = c.n; try { await run(c); post('DONE', c.n + ' ' + c.do); } catch (e) { post('STEPERR', JSON.stringify(c) + str([e])); } }
+  } catch {}
+  if (prefs.lastCrash && prefs.lastCrash !== crash) { crash = prefs.lastCrash; post('GUARD', crash); }
+}, 700);
+AppRegistry.registerComponent('org.phoenicx.nova.main', () => App);

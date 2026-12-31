@@ -36,7 +36,7 @@ import { Fixed, NovaType, alpha, grad, usePalette } from '../theme/theme';
 import { SIDE } from '../theme/uiScale';
 
 /** Which part of the dashboard was open, kept while you visit other pages */
-const DashMemory = { tab: 0, torviaPart: 0 };
+export const DashMemory = { tab: 0, torviaPart: 0 };
 const TORVIA_PARTS = ['Overview', 'Library & playback', 'Search & Add', 'Notifications', 'Live TV', 'Version'];
 
 type Notice = { text: string; ok: boolean } | null;

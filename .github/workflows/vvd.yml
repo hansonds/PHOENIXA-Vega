@@ -23,7 +23,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q
-          sudo apt-get install -y -q jq lz4 xvfb x11-utils imagemagick xdotool libgl1-mesa-dri libegl1 libxcb-cursor0 libxkbcommon-x11-0 libpulse0 libnss3 libxcomposite1 libxi6 libxtst6
+          sudo apt-get install -y -q ffmpeg jq lz4 xvfb x11-utils imagemagick xdotool libgl1-mesa-dri libegl1 libxcb-cursor0 libxkbcommon-x11-0 libpulse0 libnss3 libxcomposite1 libxi6 libxtst6
           ls -la /dev/kvm; nproc; free -g; df -h /
       - name: SDK with the virtual device
         run: |
@@ -31,10 +31,6 @@ jobs:
           bash /tmp/i.sh > /tmp/i.log 2>&1; tail -3 /tmp/i.log
           source $HOME/vega/env
           vega --version
-      - name: Released package
-        run: |
-          gh release download latest -R ${{ github.repository }} -p 'PHOENIXA_x86_64.vpkg'
-          ls -la *.vpkg
       - name: Launch
         run: |
           source $HOME/vega/env
