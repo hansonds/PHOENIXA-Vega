@@ -21,17 +21,29 @@ btn() { case $1 in ok) p="1156 282";; left) p="1115 282";; right) p="1195 282";;
 sleep 9; shot 01-signin
 cmd '{"do":"login","base":"http://10.0.2.2:8096","user":"tester","pass":"tester1"}' 9; shot 02-home
 SID=$(S); c $J/Sessions | jq -c '.[]|select(.Client=="PHOENIXA")|[.SupportsRemoteControl,.Capabilities.SupportedCommands,.ApplicationVersion]'
-ph MoveDown MoveDown; shot 03-ph-down2; ph MoveRight; shot 04-ph-right; ph Select; sleep 5; shot 05-ph-ok; ph MoveDown; ph MoveRight; shot 06-ph-detail; ph Back; sleep 2; shot 07-ph-back; ph MoveUp MoveUp MoveUp; shot 08-ph-up
-ph GoToSearch; sleep 2; c -X POST $J/Sessions/$SID/Command -d '{"Name":"SendString","Arguments":{"PhoenixaText":"sintel","PhoenixaDone":"true"}}'; sleep 4; ph MoveDown; shot 09-ph-result
-id() { grep Movie /tmp/items.txt | grep "$1" | jq -r '.[0]'; }
-play() { cmd '{"do":"home"}' 3; wc -l < /tmp/stream.txt > /tmp/from; cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$(id "$1")\",\"startTicks\":$3}}" 10; shot $2-a; sleep 12; shot $2-b; echo "=====SECTION media $2"; tail -n +$(cat /tmp/from) /tmp/stream.txt | grep -iE "gst|media|matroska|demux|decod|player" | grep -viE "servicergrd|lcm_service|splash|pkgmgrd" | cut -c1-330 | head -${4:-60}; }
-play Tears 10-mp4 0
-ph MoveRight; sleep 1; ph MoveUp; sleep 1; ph MoveUp; shot 11-ph-seekbar; ph MoveRight; sleep 1; shot 12-ph-scrub
-play Sintel 13-mkv 0
-play Bunny 14-mkvsubs 0
-play Elephants 15-mkvext 0
-play Tears 16-mp4resume 1200000000 20
-cmd '{"do":"dash","tab":4}' 5; shot 17-dash; ph MoveRight MoveDown; shot 18-dash-ph
+HIP=$(hostname -I | awk '{print $1}'); echo "host ip $HIP"
+raw() { cmd "{\"do\":\"raw\",\"name\":\"$1\",\"url\":\"$2\",\"hdr\":$3,\"twice\":$4}" 16; }
+raw local-mp4 http://10.0.2.2:8900/fast.mp4 false false
+raw local-mp4-hdr http://10.0.2.2:8900/fast.mp4 true false
+raw local-mp4-hdr-twice http://10.0.2.2:8900/fast.mp4 true true
+raw hostip-mp4 http://$HIP:8900/fast.mp4 true true
+raw hostip-mkv http://$HIP:8900/a.mkv true true
+G=https://raw.githubusercontent.com/ietf-wg-cellar/matroska-test-files/master/test_files
+raw public-mkv5 $G/test5.mkv true true
+raw public-mkv5-once $G/test5.mkv false false
+raw public-mkv1 $G/test1.mkv true true
+curl -sI $G/test5.mkv | head -8
+cp /tmp/www/list.m3u /tmp/x; cat > /tmp/www/l2.m3u <<M
+#EXTM3U
+#EXTINF:-1 group-title="Films",MKV five
+$G/test5.mkv
+#EXTINF:-1 group-title="Films",Host mp4
+http://$HIP:8900/fast.mp4
+M
+cmd '{"do":"m3u","url":"http://10.0.2.2:8900/l2.m3u","name":"T2"}' 4
+cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Films"}}' 3; btn ok 14; shot 20-live-mkv; btn right 1; ph Back; ph Back; ph MoveRight; ph Select; sleep 12; shot 21-live-hostmp4
+timeout 20 vega exec vda shell "loggingctl log -n 400 -v com.amazon.media.server" 2>&1 | tail -5
+echo "=====SECTION medialog"; grep -iE "gst|mediaserver|media_server|w3c|souphttp|demux" /tmp/stream.txt | grep -viE "servicergrd|lcm_service|pkgmgrd|stemd" | cut -c1-300 | tail -80
 timeout 20 vega device is-app-running --appName $APP
 echo "=====SECTION applog"; cut -c1-900 /tmp/applog.txt
 echo "=====SECTION crash"; grep -E "ACR_BEGIN COMM:JS|JavaScript stack|	    at " /tmp/stream.txt | cut -c1-500 | head -40

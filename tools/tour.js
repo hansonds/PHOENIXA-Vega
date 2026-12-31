@@ -28,6 +28,7 @@ const run = async c => {
   if (c.do === 'home') nav.reset({ kind: 'Home' });
   if (c.do === 'dash') { DashMemory.tab = c.tab; DashMemory.torviaPart = c.part ?? 0; nav.reset({ kind: 'Home' }); nav.push({ kind: 'Dashboard' }); }
   if (c.do === 'm3u') post('M3U', String(await LiveTv.add(c.url, c.name)));
+  if (c.do === 'raw') { const v = new VideoPlayer(); await v.initialize(); post('RAW', c.name); v.autoplay = false; if (c.hdr) v.setSrcWithCustomHeaders(c.url, { 'User-Agent': 'PHOENIXA/1.0' }); else v.src = c.url; if (c.twice) v.load(); setTimeout(() => { post('RAWEND', c.name + ' ready=' + v.readyState + ' dur=' + v.duration + ' ' + v.videoWidth + ' ' + str([v.error])); try { v.deinitializeSync(1500); } catch {} }, 13000); }
   if (c.do === 'lang') chooseLanguage(c.code);
   if (c.do === 'where') post('WHERE', JSON.stringify(nav.stack.map(s => s.screen)));
 };
