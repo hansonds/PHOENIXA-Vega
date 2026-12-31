@@ -3,7 +3,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { KeplerVideoSurfaceView, VideoPlayer } from '@amazon-devices/react-native-w3cmedia';
 import { Text } from '../components/Text';
-import { requestFocus, useRemoteTarget } from '../components/focus';
+import { noteFocus, requestFocus, useRemoteTarget } from '../components/focus';
 import { SidePanel } from '../components/OptionSheet';
 import { NovaButton, NovaLoader } from '../components/Widgets';
 import { tr } from '../i18n';
@@ -494,6 +494,8 @@ export function LivePlayerScreen({ index: startIndex, active }: { index: number;
         ref={rootRef}
         focusable={!overlay && side === 'none' && !trouble}
         style={StyleSheet.absoluteFill}
+        onFocus={() => noteFocus(rootRef, true)}
+        onBlur={() => noteFocus(rootRef, false)}
         onPress={() => setOverlay(true)}
       >
         <View />

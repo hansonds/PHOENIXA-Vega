@@ -45,6 +45,16 @@ export function useRemoteTarget(ref: RefObject<any>, press?: () => void) {
   });
 }
 
+/**
+ * The control with the highlight, told by the controls themselves (their onFocus / onBlur). What Vega's
+ * FocusManager gives isn't the number of the control's own view, so it can't be found again by it.
+ */
+let holder: RefObject<any> | null = null;
+export function noteFocus(ref: RefObject<any>, on: boolean) {
+  if (on) holder = ref;
+  else if (holder === ref) holder = null;
+}
+
 type Box = { t: Target; tag: number | null; x: number; y: number; w: number; h: number };
 
 function measure(t: Target): Promise<Box | null> {
@@ -83,7 +93,8 @@ async function boxes(): Promise<{ all: Box[]; here: Box | null }> {
   } catch {
     focused = null;
   }
-  return { all, here: all.find(b => b.tag != null && b.tag === focused) ?? null };
+  const here = all.find(b => holder !== null && b.t.ref === holder) ?? all.find(b => b.tag != null && b.tag === focused) ?? null;
+  return { all, here };
 }
 
 /** The phone's arrow: the nearest control on that side (in the same dialog), like the TV's own focus search */

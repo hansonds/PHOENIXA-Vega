@@ -21,28 +21,17 @@ btn() { case $1 in ok) p="1156 282";; left) p="1115 282";; right) p="1195 282";;
 sleep 9; shot 01-signin
 cmd '{"do":"login","base":"http://10.0.2.2:8096","user":"tester","pass":"tester1"}' 9; shot 02-home
 SID=$(S); c $J/Sessions | jq -c '.[]|select(.Client=="PHOENIXA")|[.SupportsRemoteControl,.Capabilities.SupportedCommands,.ApplicationVersion]'
-btn down; btn down; shot 03-btn-down2; btn right; shot 04-btn-right; btn ok 5; shot 05-btn-ok; btn back 2; shot 06-btn-back
-cmd '{"do":"home"}' 3; ph MoveDown MoveDown; shot 07-ph-down2; ph MoveRight; shot 08-ph-right; ph Select; sleep 5; shot 09-ph-ok; ph Back; sleep 1; shot 10-ph-back
-ph GoToSearch; sleep 2; shot 11-ph-search
-c -X POST $J/Sessions/$SID/Command -d '{"Name":"SendString","Arguments":{"PhoenixaText":"sin"}}'; sleep 4; shot 12-ph-typed
-c -X POST $J/Sessions/$SID/Command -d '{"Name":"SendString","Arguments":{"PhoenixaText":"sintel","PhoenixaDone":"true"}}'; sleep 3; ph MoveDown; shot 13-ph-result
-M=$(grep Movie /tmp/items.txt | head -1 | jq -r '.[0]'); E=$(grep Episode /tmp/items.txt | head -1 | jq -r '.[0]')
-cmd "{\"do\":\"nav\",\"reset\":true,\"s\":{\"kind\":\"Home\"}}" 2
-c -X POST "$J/Sessions/$SID/Playing?playCommand=PlayNow&itemIds=$M"; sleep 14; shot 14-play; sleep 6; shot 15-play-hidden
-btn right 3; shot 16-seek; btn play 2; shot 17-paused; btn play 2; btn up; btn ok 2; shot 18-panel; btn back 1; btn back 1; shot 19-back
-c $J/Sessions | jq -c '.[]|select(.Client=="PHOENIXA")|[.NowPlayingItem.Name,.PlayState.PositionTicks,.PlayState.PlayMethod]'
-cmd "{\"do\":\"nav\",\"reset\":true,\"s\":{\"kind\":\"Home\"}}" 2
-cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$E\",\"startTicks\":2250000000}}" 13; shot 20-ep-end; sleep 12; shot 21-ep-next
-cmd '{"do":"where"}' 1
-cmd "{\"do\":\"nav\",\"reset\":true,\"s\":{\"kind\":\"Home\"}}" 2
-cmd '{"do":"m3u","url":"http://10.0.2.2:8900/list.m3u","name":"Test"}' 4; cmd '{"do":"nav","s":{"kind":"LiveTv"}}' 4; shot 22-live
-cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Malayalam"}}' 3; shot 23-group; btn ok 12; shot 24-liveplay; sleep 25; shot 25-liveplay2; btn ok 1; shot 26-live-overlay
-btn back 1; btn back 1; btn back 2; shot 27-live-back
-cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"News"}}' 3; btn ok 10; shot 28-broken; btn back 1; btn back 2
-cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Sports"}}' 3; btn ok 12; shot 29-mp4; btn back 1; btn back 2
-for t in 0 1 2 3 4 5 6 7 8 9 10 11 12 13; do cmd "{\"do\":\"dash\",\"tab\":$t}" 5; shot "3$t-dash" ; done
-for p in 0 1 2 3 4 5; do cmd "{\"do\":\"dash\",\"tab\":14,\"part\":$p}" 5; shot "5$p-torvia"; done
-cmd '{"do":"lang","code":"ml"}' 4; shot 60-ml-dash; cmd '{"do":"home"}' 5; shot 61-ml-home; cmd '{"do":"nav","s":{"kind":"Settings"}}' 4; shot 62-ml-settings
+ph MoveDown MoveDown; shot 03-ph-down2; ph MoveRight; shot 04-ph-right; ph Select; sleep 5; shot 05-ph-ok; ph MoveDown; ph MoveRight; shot 06-ph-detail; ph Back; sleep 2; shot 07-ph-back; ph MoveUp MoveUp MoveUp; shot 08-ph-up
+ph GoToSearch; sleep 2; c -X POST $J/Sessions/$SID/Command -d '{"Name":"SendString","Arguments":{"PhoenixaText":"sintel","PhoenixaDone":"true"}}'; sleep 4; ph MoveDown; shot 09-ph-result
+id() { grep Movie /tmp/items.txt | grep "$1" | jq -r '.[0]'; }
+play() { cmd '{"do":"home"}' 3; wc -l < /tmp/stream.txt > /tmp/from; cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$(id "$1")\",\"startTicks\":$3}}" 10; shot $2-a; sleep 12; shot $2-b; echo "=====SECTION media $2"; tail -n +$(cat /tmp/from) /tmp/stream.txt | grep -iE "gst|media|matroska|demux|decod|player" | grep -viE "servicergrd|lcm_service|splash|pkgmgrd" | cut -c1-330 | head -${4:-60}; }
+play Tears 10-mp4 0
+ph MoveRight; sleep 1; ph MoveUp; sleep 1; ph MoveUp; shot 11-ph-seekbar; ph MoveRight; sleep 1; shot 12-ph-scrub
+play Sintel 13-mkv 0
+play Bunny 14-mkvsubs 0
+play Elephants 15-mkvext 0
+play Tears 16-mp4resume 1200000000 20
+cmd '{"do":"dash","tab":4}' 5; shot 17-dash; ph MoveRight MoveDown; shot 18-dash-ph
 timeout 20 vega device is-app-running --appName $APP
 echo "=====SECTION applog"; cut -c1-900 /tmp/applog.txt
 echo "=====SECTION crash"; grep -E "ACR_BEGIN COMM:JS|JavaScript stack|	    at " /tmp/stream.txt | cut -c1-500 | head -40

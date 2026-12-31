@@ -9,7 +9,11 @@ for l,w in(('en','English line'),('de','Deutsche Zeile')):
   open(f'/tmp/{l}.srt','w').write(''.join(f'{i+1}\n{t(i*4)} --> {t(i*4+3)}\n{w} {i+1}\n\n' for i in range(58)))
 P
 mk() { mkdir -p "$(dirname "$1")"; $F -i /tmp/base.mp4 -i /tmp/en.srt -i /tmp/de.srt -map 0 -map 1 -map 2 -c copy -c:s srt -metadata:s:s:0 language=eng -metadata:s:s:1 language=ger -metadata:s:a:0 language=eng "$1"; }
-for m in "Big Buck Bunny (2008)" "Sintel (2010)" "Tears of Steel (2012)" "Elephants Dream (2006)"; do mk "/tmp/media/Movies/$m/$m.mkv"; done
+M=/tmp/media/Movies; mk "$M/Big Buck Bunny (2008)/Big Buck Bunny (2008).mkv"
+mkdir -p "$M/Sintel (2010)" "$M/Tears of Steel (2012)" "$M/Elephants Dream (2006)"
+$F -i /tmp/base.mp4 -c copy "$M/Sintel (2010)/Sintel (2010).mkv"
+$F -i /tmp/base.mp4 -c copy -movflags +faststart "$M/Tears of Steel (2012)/Tears of Steel (2012).mp4"
+$F -i /tmp/base.mp4 -c copy "$M/Elephants Dream (2006)/Elephants Dream (2006).mkv"; cp /tmp/en.srt "$M/Elephants Dream (2006)/Elephants Dream (2006).en.srt"
 for e in 1 2 3; do mk "/tmp/media/Shows/Pioneer One (2010)/Season 01/Pioneer One S01E0$e.mkv"; done
 mkdir -p /tmp/www/live
 (ffmpeg -loglevel error -re -stream_loop -1 -i /tmp/base.mp4 -c copy -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments+omit_endlist /tmp/www/live/a.m3u8 &)

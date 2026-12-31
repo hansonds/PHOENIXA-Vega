@@ -2,7 +2,7 @@ import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleProp, TextInput, View, ViewStyle } from 'react-native';
 import { Text } from './Text';
 import { translateShown } from '../i18n';
-import { useRemoteTarget } from './focus';
+import { noteFocus, useRemoteTarget } from './focus';
 import { RemoteField, remoteFieldChosen, remoteFieldLeft } from '../remote/remoteField';
 import { Pressable } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
@@ -111,8 +111,14 @@ export function NovaTextField({ value, onChangeText, label, placeholder = '', pa
         <Pressable
           ref={displayRef}
           hasTVPreferredFocus={hasTVPreferredFocus}
-          onFocus={() => setDisplayFocused(true)}
-          onBlur={() => setDisplayFocused(false)}
+          onFocus={() => {
+            setDisplayFocused(true);
+            noteFocus(displayRef, true);
+          }}
+          onBlur={() => {
+            setDisplayFocused(false);
+            noteFocus(displayRef, false);
+          }}
           onPress={() => setEditing(true)}
         >
           <View style={boxStyle}>

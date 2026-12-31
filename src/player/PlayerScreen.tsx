@@ -12,7 +12,7 @@ import { prefs } from '../data/prefs';
 import { useBack } from '../nav/back';
 import { nav } from '../nav/navigator';
 import { FocusSurface } from '../components/FocusSurface';
-import { requestFocus, useRemoteTarget } from '../components/focus';
+import { noteFocus, requestFocus, useRemoteTarget } from '../components/focus';
 import { Icon, IconName } from '../components/Icon';
 import { NetImage } from '../components/NetImage';
 import { TitleOrLogo } from '../components/TitleOrLogo';
@@ -1117,6 +1117,7 @@ function PlayerSession({
     // Media keys work everywhere
     switch (e.eventType) {
       case 'playpause':
+      case 'play':
       case 'pause':
         togglePlay();
         setOverlay(true);
@@ -1202,7 +1203,18 @@ function PlayerSession({
     if (!active) return;
     return onRemoteKey(dir => {
       const st = stateRef.current;
-      if (st.overlay || st.panel !== 'none' || st.error || adjustingRef.current || saverRef.current) return false;
+      // (Like any button: the screensaver closes, and the controls stay a little longer)
+      if (saverRef.current) {
+        setSaver(false);
+        return true;
+      }
+      lastInput.current = Date.now();
+      setInputTick(x => x + 1);
+      if (st.overlay && st.panel === 'none' && !st.error && seekFocused.current && (dir === 'left' || dir === 'right')) {
+        scrubStep(dir === 'left' ? -1 : 1);
+        return true;
+      }
+      if (st.overlay || st.panel !== 'none' || st.error || adjustingRef.current) return false;
       if (dir === 'left' || dir === 'right') {
         seekBy(dir === 'left' ? -10000 : 10000);
         setSeekFlash(x => x + 1);
@@ -1287,6 +1299,8 @@ function PlayerSession({
         ref={rootRef}
         focusable={(!overlay && panel === 'none' && !error) || adjusting !== 0}
         style={StyleSheet.absoluteFill}
+        onFocus={() => noteFocus(rootRef, true)}
+        onBlur={() => noteFocus(rootRef, false)}
         onPress={() => {
           if (adjustingRef.current) return; // (OK ends the placing, on release)
           togglePlay();
@@ -1745,6 +1759,7 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
 }) {
   const P = usePalette();
   const [focused, setFocused] = useState(false);
+  useRemoteTarget(seekRef, onPress);
   const [self, setSelf] = useState<number | undefined>(undefined);
   useEffect(() => {
     const t = setTimeout(() => setSelf(seekRef.current ? findNodeHandle(seekRef.current) ?? undefined : undefined), 50);
@@ -1758,10 +1773,12 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
       ref={seekRef}
       onFocus={() => {
         setFocused(true);
+        noteFocus(seekRef, true);
         onFocus(true);
       }}
       onBlur={() => {
         setFocused(false);
+        noteFocus(seekRef, false);
         onFocus(false);
       }}
       onPress={onPress}
@@ -1818,7 +1835,7 @@ export function PlayButton({ playing, onPress, ref }: { playing: boolean; onPres
 export function RoundIcon({ icon, size = 46, active = false, onPress }: { icon: IconName; size?: number; active?: boolean; onPress: () => void }) {
   const P = usePalette();
   return (
-    <FocusSurface onPress={onPress} radius={size / 2} focusedScale={1.12} borderWidth={0} glow={false}>
+    <FocusSurface hug onPress={onPress} radius={size / 2} focusedScale={1.12} borderWidth={0} glow={false}>
       {focused => (
         <View
           style={{
