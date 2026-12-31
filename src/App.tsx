@@ -38,60 +38,90 @@ import { SCREEN_W } from './theme/scale';
 import { ThemeStore, usePalette, grad } from './theme/theme';
 import { UiScale } from './theme/uiScale';
 
+/** Whatever breaks, also while starting, is shown on the screen instead of closing PHOENIXA */
 export function App() {
+  return (
+    <Guard>
+      <Main />
+    </Guard>
+  );
+}
+
+/** One part of starting up: when it fails, the rest still starts */
+function part<T>(name: string, run: () => T): T | undefined {
+  try {
+    return run();
+  } catch (e) {
+    console.log(`PHOENIXA: ${name} didn't start`, e);
+    return undefined;
+  }
+}
+
+function Main() {
   const [ready, setReady] = useState(false);
   // Settings → Language: every screen is drawn again in the new language (the screens you came through stay)
   const [langKey, setLangKey] = useState(0);
   const hideSplash = useHideSplashScreenCallback();
 
   useEffect(() => {
-    // "Alexa, search … / play …" said while PHOENIXA is open comes to PHOENIXA's Search
-    startContentLauncher();
+    let gone = false;
+    const stops: Array<(() => unknown) | undefined> = [];
+    /** What runs along with the app; only once the first screen is there (some of it asks which screen is open) */
+    const startServices = () => {
+      // "Alexa, search … / play …" said while PHOENIXA is open comes to PHOENIXA's Search
+      part('Content Launcher', startContentLauncher);
+      stops.push(part('messages', () => ServerMessages.watch()));
+      // TV: while Home or a library is on the screen, look every minute for newly added titles
+      stops.push(part('new titles', () => News.watch(() => ['Home', 'Libraries', 'Lib'].includes(nav.current.kind))));
+      // A phone signed in as the same person can be this TV's remote (through the server)
+      stops.push(part('phone remote', startTvRemote));
+      // Live TV the server has for this person: at once as last time, then asked now and every few minutes
+      part('Live TV', () => {
+        LiveTv.load().then(() => LiveTv.askServer()).catch(() => {});
+        const forgetLive = (k: string) => LiveTv.forget(k);
+        profileGone.add(forgetLive);
+        const liveAsk = setInterval(() => {
+          if (AppState.currentState === 'active') LiveTv.askServer();
+        }, 180000);
+        stops.push(() => profileGone.delete(forgetLive), () => clearInterval(liveAsk));
+      });
+      // Back in the app: send positions that are still waiting (does nothing when there are none)
+      part('app state', () => {
+        const appState = AppState.addEventListener('change', s => {
+          if (s === 'active') {
+            WatchPosition.sync();
+            refreshLanguage(); // (the TV's language may have changed)
+          }
+        });
+        stops.push(() => appState.remove());
+      });
+    };
+    stops.push(part('Back button', installBackHandler));
+    stops.push(onLanguage(() => setLangKey(k => k + 1)));
     (async () => {
       await loadPrefs();
+      part('crash log', installCrashLog);
       // Places kept on this TV; what couldn't be sent last time (app closed, no internet) goes now
-      await WatchPosition.load();
-      // Whether 4K AV1 has a decoder chip here (a version this TV can't keep up with is skipped)
-      checkAv1().then(checkSizes);
-      WatchPosition.sync();
-      installCrashLog();
-      refreshLanguage();
-      ThemeStore.init();
-      UiScale.init();
-      nav.init(startScreen());
-      setReady(true);
-      hideSplash();
-    })();
-    const stopMessages = ServerMessages.watch();
-    // TV: while Home or a library is on the screen, look every minute for newly added titles
-    const stopNews = News.watch(() => ['Home', 'Libraries', 'Lib'].includes(nav.current.kind));
-    const stopBack = installBackHandler();
-    const stopLang = onLanguage(() => setLangKey(k => k + 1));
-    // A phone signed in as the same person can be this TV's remote (through the server)
-    const stopRemote = startTvRemote();
-    // Live TV the server has for this person: at once as last time, then asked now and every few minutes
-    LiveTv.load().then(() => LiveTv.askServer());
-    const forgetLive = (k: string) => LiveTv.forget(k);
-    profileGone.add(forgetLive);
-    const liveAsk = setInterval(() => {
-      if (AppState.currentState === 'active') LiveTv.askServer();
-    }, 180000);
-    // Back in the app: send positions that are still waiting (does nothing when there are none)
-    const appState = AppState.addEventListener('change', s => {
-      if (s === 'active') {
-        WatchPosition.sync();
-        refreshLanguage(); // (the TV's language may have changed)
+      try {
+        await WatchPosition.load();
+      } catch (e) {
+        console.log('PHOENIXA: saved places unreadable', e);
       }
-    });
+      if (gone) return;
+      part('sending places', () => WatchPosition.sync());
+      // Whether 4K AV1 has a decoder chip here (a version this TV can't keep up with is skipped)
+      part('decoder check', () => checkAv1().then(checkSizes).catch(() => {}));
+      part('language', refreshLanguage);
+      part('theme', () => ThemeStore.init());
+      part('sizes', () => UiScale.init());
+      nav.init(part('first screen', startScreen) ?? { kind: 'Login' });
+      setReady(true);
+      part('splash screen', hideSplash);
+      startServices();
+    })();
     return () => {
-      stopMessages();
-      stopNews();
-      stopBack();
-      stopLang();
-      stopRemote();
-      profileGone.delete(forgetLive);
-      clearInterval(liveAsk);
-      appState.remove();
+      gone = true;
+      stops.forEach(s => s?.());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
