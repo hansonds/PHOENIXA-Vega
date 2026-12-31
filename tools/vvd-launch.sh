@@ -14,13 +14,17 @@ shot booted
 (timeout 200 vega exec vda shell "loggingctl log --follow" > vvd-out/stream.txt 2>&1 &)
 (timeout 200 vega device start-log-stream > vvd-out/stream2.txt 2>&1 &)
 sleep 3
+sec loghelp; timeout 20 vega exec vda shell "loggingctl log --help" 2>&1 | head -40
 sec install; timeout 240 vega device install-app --packagePath $PKG 2>&1 | tail -5
 timeout 60 vega device launch-app --appName $APP 2>&1 | tail -5
 sleep 6; shot app-6; timeout 20 vega device is-app-running --appName $APP
 sleep 20; shot app-26; timeout 20 vega device is-app-running --appName $APP
 sec help; timeout 20 vega exec vda shell "loggingctl --help" 2>&1 | head -40; timeout 20 vega exec vda shell "ls /tmp /data /var/log /home 2>&1" | head -60
-sec before; grep -v "crash throttle\|metric generation" vvd-out/stream.txt | head -60 | cut -c1-420
-sec stemcrash; grep -B25 -m2 "stem-init' (PID" vvd-out/stream.txt | cut -c1-420
-sec launch; sed -n '/Install completed for .org.phoenicx/,$p' vvd-out/stream.txt | grep -v "acr_core_dump" | cut -c1-420 | head -900
+sec applog; grep -E "Launched in pid" vvd-out/stream.txt | grep phoenicx; for P in $(grep -oE "org.phoenicx.nova.main.*Launched in pid [0-9]+" vvd-out/stream.txt | grep -oE "[0-9]+$" | sort -u); do sec "pid $P"; grep -E "\[$P\]|PID[=:]$P|pid=$P" vvd-out/stream.txt | cut -c1-900 | head -200; done
+sec acr; grep "acr_core_dump\[" vvd-out/stream.txt | grep -i phoenicx | cut -c1-500 | head -20
+mkdir -p /tmp/doc; timeout 300 vega device doctor --directory /tmp/doc --appName $APP 2>&1 | tail -30; find /tmp/doc -type f | head -60
+for z in $(find /tmp/doc -name '*.zip' -o -name '*.tar.gz' -o -name '*.tgz'); do (cd /tmp/doc; case $z in *.zip) unzip -qo $z;; *) tar xzf $z;; esac); done
+find /tmp/doc -type f | grep -iE "acr|crash|tomb" | head -40
+for f in $(find /tmp/doc -type f | grep -iE "phoenicx" | head -4); do sec "FILE $f"; file $f; (zcat $f 2>/dev/null || cat $f) | strings -n 4 | cut -c1-500 | head -400; done
 sec end
 exit 0
