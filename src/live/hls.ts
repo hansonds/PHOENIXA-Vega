@@ -5,7 +5,10 @@ import { MediaSource } from '@amazon-devices/react-native-w3cmedia';
  * MPEG-2 pictures too). It reads the playlist, takes the newest pieces and keeps adding them; the TV's player does the
  * rest. Encrypted channels can't be played here (they need the broadcaster's own app).
  */
-export class NotHls extends Error {}
+export class NotHls extends Error {
+  /** Where the stream really is (after redirects) */
+  url = '';
+}
 export class HlsTrouble extends Error {
   constructor(message: string, public code = 0) {
     super(message);
@@ -79,6 +82,66 @@ function parseMedia(text: string, base: string): MediaList {
   return { target, segments, ended: /#EXT-X-ENDLIST/.test(text), map, encrypted };
 }
 
+/**
+ * The channel's first answer: an HLS list as text, or NotHls as soon as it shows it's a plain stream.
+ * (Such a stream has no end, so it must not be waited for: the request is stopped after its first bytes.)
+ */
+function firstAnswer(url: string, headers: Record<string, string>): Promise<{ status: number; url: string; body: string }> {
+  return new Promise((ok, fail) => {
+    const x = new XMLHttpRequest();
+    let done = false;
+    const plain = () => {
+      if (done) return;
+      done = true;
+      const e = new NotHls('not hls');
+      e.url = x.responseURL || url;
+      x.abort();
+      fail(e);
+    };
+    const look = () => {
+      if (done || x.status >= 400) return;
+      const type = (x.getResponseHeader('content-type') ?? '').toLowerCase();
+      if (!/\.m3u8?(\?|$)/i.test(url) && /^(video|audio)\//.test(type) && !type.includes('mpegurl')) return plain();
+      if (parseInt(x.getResponseHeader('content-length') ?? '0', 10) > 5000000) return plain();
+      if (x.readyState < 3) return;
+      let head = '';
+      try {
+        head = (x.responseText ?? '').slice(0, 200).trimStart();
+      } catch {
+        return plain(); // (not text at all)
+      }
+      if (head.length >= 7 && !head.startsWith('#EXTM3U')) plain();
+    };
+    x.open('GET', url);
+    x.timeout = 20000;
+    Object.keys(headers).forEach(k => {
+      try {
+        x.setRequestHeader(k, headers[k]);
+      } catch {
+        // a header this TV doesn't allow
+      }
+    });
+    x.onreadystatechange = () => {
+      if (x.readyState >= 2) look();
+    };
+    x.onprogress = look; // (with it, the text comes bit by bit)
+    x.onload = () => {
+      if (done) return;
+      done = true;
+      ok({ status: x.status, url: x.responseURL || url, body: x.responseText ?? '' });
+    };
+    x.onerror = () => {
+      if (!done) fail(new HlsTrouble('network'));
+      done = true;
+    };
+    x.ontimeout = () => {
+      if (!done) fail(new HlsTrouble('timeout'));
+      done = true;
+    };
+    x.send();
+  });
+}
+
 export interface HlsInfo { bandwidth: number; height: number; codecs: string | null; container: string }
 
 export class HlsSession {
@@ -105,7 +168,7 @@ export class HlsSession {
 
   /** Throws NotHls when the link is a plain stream (the player then opens it as it is) */
   async start(): Promise<void> {
-    const first = await get(this.url, this.headers, false);
+    const first = await firstAnswer(this.url, this.headers);
     if (first.status >= 400) throw new HlsTrouble(`HTTP ${first.status}`, first.status);
     const text: string = first.body ?? '';
     if (!text.trimStart().startsWith('#EXTM3U')) throw new NotHls('not hls');

@@ -12,15 +12,15 @@ import { prefs } from '../data/prefs';
 import { useBack } from '../nav/back';
 import { nav } from '../nav/navigator';
 import { FocusSurface } from '../components/FocusSurface';
-import { requestFocus, useRemoteTarget } from '../components/focus';
+import { noteFocus, requestFocus, useRemoteTarget } from '../components/focus';
 import { Icon, IconName } from '../components/Icon';
 import { NetImage } from '../components/NetImage';
 import { TitleOrLogo } from '../components/TitleOrLogo';
-import { NovaButton, NovaLoader, clockText, formatTime } from '../components/Widgets';
+import { BarFill, NovaButton, NovaLoader, clockText, formatTime } from '../components/Widgets';
 import { SidePanel } from '../components/OptionSheet';
 import { PauseScreensaver } from './PauseScreensaver';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { onRemoteKey, onRemotePlaystate } from '../remote/tvRemote';
 import { heavyAv1, isDts, isUnplayableAudio, tooBig, tooBigText } from './deviceProfile';
 import { Adjusting, Cue, SUB_COLOURS, SubAdjustBox, SubLook, SubtitleLayer, cuesAt, loadCues, stepSubtitle } from './SubtitleLayer';
@@ -97,6 +97,9 @@ async function probe(url: string): Promise<string> {
     clearTimeout(timer);
   }
 }
+
+/** What Vega's video player can't do, in words */
+export const HTTP_ONLY = "This TV's video player only starts videos from an https:// address, and this one is http://.\nSign in with your server's https:// address to play it.";
 
 interface Current {
   itemId: string;
@@ -241,6 +244,8 @@ function PlayerSession({
   const goBackRef = useRef<any>(null);
   const seekRef = useRef<any>(null);
   const seekFocused = useRef(false);
+  /** Where the film really comes from (after the server's redirect) */
+  const playingUrl = useRef('');
 
   /** Clearing the "watched" tick when a finished title is played again (start is reported after it) */
   const unplayed = useRef<Promise<void>>(Promise.resolve());
@@ -405,6 +410,7 @@ function PlayerSession({
         });
         const real = await realP;
         if (disposed.current) return;
+        playingUrl.current = real;
         const headers = { 'User-Agent': 'PHOENIXA/1.0 (Fire TV; Vega OS)' };
         if (typeof (v as any).setSrcWithCustomHeaders === 'function') (v as any).setSrcWithCustomHeaders(real, headers);
         else v.src = real;
@@ -562,6 +568,19 @@ function PlayerSession({
       : "The TV couldn't decode this file.");
     setError(`${what}${code}${tail}`);
   };
+
+  // Vega's player can wait forever without saying anything (it never even asks for a film at an http:// address):
+  // then the reason is shown instead of a spinner without end
+  useEffect(() => {
+    if (!inited || ready || error) return;
+    const plain = /^http:\/\//i.test(playingUrl.current);
+    const t = setTimeout(() => {
+      if (disposed.current || metaReady.current) return;
+      setBuffering(false);
+      setError(plain ? HTTP_ONLY : 'The server is taking too long to respond.');
+    }, plain ? 20000 : 90000);
+    return () => clearTimeout(t);
+  }, [inited, ready, error]);
 
   // ---------- surface: attach, jump to the resume point, play ----------
   const onSurfaceCreated = (handle: string) => {
@@ -1117,6 +1136,7 @@ function PlayerSession({
     // Media keys work everywhere
     switch (e.eventType) {
       case 'playpause':
+      case 'play':
       case 'pause':
         togglePlay();
         setOverlay(true);
@@ -1202,7 +1222,18 @@ function PlayerSession({
     if (!active) return;
     return onRemoteKey(dir => {
       const st = stateRef.current;
-      if (st.overlay || st.panel !== 'none' || st.error || adjustingRef.current || saverRef.current) return false;
+      // (Like any button: the screensaver closes, and the controls stay a little longer)
+      if (saverRef.current) {
+        setSaver(false);
+        return true;
+      }
+      lastInput.current = Date.now();
+      setInputTick(x => x + 1);
+      if (st.overlay && st.panel === 'none' && !st.error && seekFocused.current && (dir === 'left' || dir === 'right')) {
+        scrubStep(dir === 'left' ? -1 : 1);
+        return true;
+      }
+      if (st.overlay || st.panel !== 'none' || st.error || adjustingRef.current) return false;
       if (dir === 'left' || dir === 'right') {
         seekBy(dir === 'left' ? -10000 : 10000);
         setSeekFlash(x => x + 1);
@@ -1287,6 +1318,8 @@ function PlayerSession({
         ref={rootRef}
         focusable={(!overlay && panel === 'none' && !error) || adjusting !== 0}
         style={StyleSheet.absoluteFill}
+        onFocus={() => noteFocus(rootRef, true)}
+        onBlur={() => noteFocus(rootRef, false)}
         onPress={() => {
           if (adjustingRef.current) return; // (OK ends the placing, on release)
           togglePlay();
@@ -1745,6 +1778,7 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
 }) {
   const P = usePalette();
   const [focused, setFocused] = useState(false);
+  useRemoteTarget(seekRef, onPress);
   const [self, setSelf] = useState<number | undefined>(undefined);
   useEffect(() => {
     const t = setTimeout(() => setSelf(seekRef.current ? findNodeHandle(seekRef.current) ?? undefined : undefined), 50);
@@ -1758,10 +1792,12 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
       ref={seekRef}
       onFocus={() => {
         setFocused(true);
+        noteFocus(seekRef, true);
         onFocus(true);
       }}
       onBlur={() => {
         setFocused(false);
+        noteFocus(seekRef, false);
         onFocus(false);
       }}
       onPress={onPress}
@@ -1769,8 +1805,8 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
       nextFocusRight={self}
       style={{ height: dp(36), justifyContent: 'center' }}
     >
-      <View style={{ height: h, borderRadius: dp(4), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
-        <View style={{ height: h, width: `${frac * 100}%`, experimental_backgroundImage: grad(accentH(P)) }} />
+      <View style={{ flexDirection: 'row', height: h, borderRadius: dp(4), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
+        <BarFill part={frac} />
       </View>
       {activeBar ? (
         <View
@@ -1818,7 +1854,7 @@ export function PlayButton({ playing, onPress, ref }: { playing: boolean; onPres
 export function RoundIcon({ icon, size = 46, active = false, onPress }: { icon: IconName; size?: number; active?: boolean; onPress: () => void }) {
   const P = usePalette();
   return (
-    <FocusSurface onPress={onPress} radius={size / 2} focusedScale={1.12} borderWidth={0} glow={false}>
+    <FocusSurface hug onPress={onPress} radius={size / 2} focusedScale={1.12} borderWidth={0} glow={false}>
       {focused => (
         <View
           style={{
@@ -1861,8 +1897,8 @@ function SeekToast({ trigger, position, duration }: { trigger: number; position:
         experimental_backgroundImage: grad(`linear-gradient(to bottom, transparent 0%, ${alpha(P.bgDeep, 0.8)} 100%)`),
       }}
     >
-      <View style={{ height: dp(5), borderRadius: dp(3), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
-        <View style={{ height: dp(5), width: `${frac * 100}%`, experimental_backgroundImage: grad(accentH(P)) }} />
+      <View style={{ flexDirection: 'row', height: dp(5), borderRadius: dp(3), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
+        <BarFill part={frac} />
       </View>
       <View style={{ height: dp(8) }} />
       <Text style={[NovaType.Label, { color: P.text }]}>

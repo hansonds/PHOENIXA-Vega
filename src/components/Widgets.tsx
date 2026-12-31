@@ -165,18 +165,23 @@ export function MetaRow({ item, showEpisode = true, showQuality = true, style }:
   );
 }
 
-export function ProgressBar({ progress, height = 4, style }: { progress: number; height?: number; style?: StyleProp<ViewStyle> }) {
+/** The coloured part of a progress line (put it in a row with the line's own height). Shares of the row, because
+ * Vega doesn't draw it when its width is given in percent. */
+export function BarFill({ part, radius = 0 }: { part: number; radius?: number }) {
   const P = usePalette();
+  const f = Math.max(0, Math.min(1, part || 0));
   return (
-    <View style={[{ height: dp(height), borderRadius: dp(height), backgroundColor: Fixed.white25, overflow: 'hidden' }, style]}>
-      <View
-        style={{
-          height: '100%',
-          width: `${Math.max(0, Math.min(1, progress)) * 100}%`,
-          borderRadius: dp(height),
-          experimental_backgroundImage: grad(accentH(P)),
-        }}
-      />
+    <>
+      {f > 0 ? <View style={{ flex: f, alignSelf: 'stretch', borderRadius: radius, backgroundColor: P.accent, experimental_backgroundImage: grad(accentH(P)) }} /> : null}
+      {f < 1 ? <View style={{ flex: 1 - f }} /> : null}
+    </>
+  );
+}
+
+export function ProgressBar({ progress, height = 4, style }: { progress: number; height?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ flexDirection: 'row', height: dp(height), borderRadius: dp(height), backgroundColor: Fixed.white25, overflow: 'hidden' }, style]}>
+      <BarFill part={progress} radius={dp(height)} />
     </View>
   );
 }

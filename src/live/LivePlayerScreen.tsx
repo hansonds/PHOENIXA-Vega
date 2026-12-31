@@ -3,7 +3,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { HWEvent, Pressable, useTVEventHandler } from '@amazon-devices/react-native-kepler';
 import { KeplerVideoSurfaceView, VideoPlayer } from '@amazon-devices/react-native-w3cmedia';
 import { Text } from '../components/Text';
-import { requestFocus, useRemoteTarget } from '../components/focus';
+import { noteFocus, requestFocus, useRemoteTarget } from '../components/focus';
 import { SidePanel } from '../components/OptionSheet';
 import { NovaButton, NovaLoader } from '../components/Widgets';
 import { tr } from '../i18n';
@@ -37,9 +37,10 @@ function explain(e: any): Trouble {
   else if (status >= 500) [a, b] = [tr("The channel's server has a problem"), tr('Try again a little later.')];
   else if (msg === 'network') [a, b] = [tr("Can't reach the channel"), tr('Its server is switched off, or there is no internet.')];
   else if (msg === 'timeout') [a, b] = [tr("The channel doesn't answer"), tr('Its server is very slow or off. Try again waits longer.')];
+  else if (msg === 'http') [a, b] = [tr("This device can't play this channel"), "This TV's video player only starts this kind of stream from an https:// address, and this one is http://."];
   else if (code === 4000 || msg === 'unsupported') [a, b] = [tr("This device can't play this channel"), tr("Its video or sound is in a form this device doesn't know.")];
   else [a, b] = [tr('Channel unavailable'), tr("What its server sent can't be played.")];
-  return { title: a, text: b, detail: msg && !['network', 'timeout', 'encrypted', 'unsupported'].includes(msg) ? msg : '' };
+  return { title: a, text: b, detail: msg && !['network', 'timeout', 'encrypted', 'unsupported', 'http'].includes(msg) ? msg : '' };
 }
 
 /** The player for live channels: the same look as PHOENIXA's film player, with buttons for the channels */
@@ -73,6 +74,8 @@ export function LivePlayerScreen({ index: startIndex, active }: { index: number;
   const playRef = useRef<any>(null);
   const retryRef = useRef<any>(null);
   const stalls = useRef(0);
+  /** A plain stream at an http:// address: Vega's own player never starts those, and doesn't say so */
+  const plainHttp = useRef(false);
   // Plays once the picture's surface is there and the stream is set (both can come first)
   const surfaceOk = useRef(false);
   const srcOk = useRef(false);
@@ -149,6 +152,7 @@ export function LivePlayerScreen({ index: startIndex, active }: { index: number;
           headers = { 'User-Agent': 'PHOENIXA/1.0 (Fire TV; Vega OS)' };
           reportLive('', c.itemId, s);
         }
+        plainHttp.current = false;
         const h = new HlsSession(v, url, headers, e => {
           // The line went down while playing: a few new starts, then say so
           if (gone) return;
@@ -164,6 +168,9 @@ export function LivePlayerScreen({ index: startIndex, active }: { index: number;
         } catch (e) {
           if (!(e instanceof NotHls)) throw e;
           hls.current = null;
+          if (gone) return;
+          if (e.url) url = e.url;
+          plainHttp.current = /^http:\/\//i.test(url);
           // A plain stream (MPEG-TS, MP4…): the TV opens it as it is
           if (typeof (v as any).setSrcWithCustomHeaders === 'function') (v as any).setSrcWithCustomHeaders(url, headers);
           else v.src = url;
@@ -215,12 +222,13 @@ export function LivePlayerScreen({ index: startIndex, active }: { index: number;
   useEffect(() => {
     if (!buffering || paused || trouble) return;
     const t = setTimeout(() => {
-      if (stalls.current < 3) {
+      if (plainHttp.current && !started) setTrouble(explain(new HlsTrouble('http')));
+      else if (stalls.current < 3) {
         stalls.current++;
         setReconnecting(true);
         setN(x => x + 1);
       } else setTrouble(explain(new HlsTrouble('timeout')));
-    }, started ? 20000 : 30000);
+    }, started || plainHttp.current ? 20000 : 30000);
     return () => clearTimeout(t);
   }, [buffering, paused, trouble, started, index, n]);
 
@@ -494,6 +502,8 @@ export function LivePlayerScreen({ index: startIndex, active }: { index: number;
         ref={rootRef}
         focusable={!overlay && side === 'none' && !trouble}
         style={StyleSheet.absoluteFill}
+        onFocus={() => noteFocus(rootRef, true)}
+        onBlur={() => noteFocus(rootRef, false)}
         onPress={() => setOverlay(true)}
       >
         <View />

@@ -2,7 +2,7 @@ import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Pressable } from '@amazon-devices/react-native-kepler';
 import { dp } from '../theme/scale';
-import { useRemoteTarget } from './focus';
+import { noteFocus, useRemoteTarget } from './focus';
 
 export interface FocusSurfaceProps {
   onPress?: () => void;
@@ -17,6 +17,8 @@ export interface FocusSurfaceProps {
   glow?: boolean;
   /** false: only the lift (for things that draw their own highlight, like the top bar) */
   decorate?: boolean;
+  /** As large as what's in it, never stretched (small round buttons and chips in a row) */
+  hug?: boolean;
   hasTVPreferredFocus?: boolean;
   onFocused?: () => void;
   onBlurred?: () => void;
@@ -43,7 +45,7 @@ const GLOW = [
  * light that sweeps across once. (Android glides one pane between cards; here each card has its own.)
  */
 export function FocusSurface({
-    onPress, style, radius = 14, focusedScale = 1.10, borderWidth = 2.5, decorate = true,
+    onPress, style, radius = 14, focusedScale = 1.10, borderWidth = 2.5, decorate = true, hug = false,
     hasTVPreferredFocus, onFocused, onBlurred, nextFocusUp, nextFocusDown, nextFocusLeft, nextFocusRight, children, ref }: FocusSurfaceProps & { ref?: React.Ref<any> }) {
   const [focused, setFocused] = useState(false);
   // (The phone as the remote finds it too)
@@ -93,10 +95,12 @@ export function FocusSurface({
       onPress={onPress}
       onFocus={() => {
         setFocused(true);
+        noteFocus(own, true);
         onFocused?.();
       }}
       onBlur={() => {
         setFocused(false);
+        noteFocus(own, false);
         onBlurred?.();
       }}
       hasTVPreferredFocus={hasTVPreferredFocus}
@@ -106,8 +110,8 @@ export function FocusSurface({
       nextFocusRight={nextFocusRight}
       style={style}
     >
-      <Animated.View style={{ flexGrow: 1, borderRadius: r, transform: [{ scale }] }}>
-        <View style={{ flexGrow: 1, borderRadius: r, overflow: 'hidden' }}>
+      <Animated.View style={{ flexGrow: hug ? 0 : 1, borderRadius: r, transform: [{ scale }] }}>
+        <View style={{ flexGrow: hug ? 0 : 1, borderRadius: r, overflow: 'hidden' }}>
           {children(focused)}
           {decorate && showGlass ? (
             <Animated.View
