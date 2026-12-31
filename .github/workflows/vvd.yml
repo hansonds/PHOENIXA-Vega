@@ -25,10 +25,9 @@ jobs:
       - name: SDK with the virtual device
         run: |
           curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh -o /tmp/i.sh
-          bash /tmp/i.sh 2>&1 | tail -40
+          bash /tmp/i.sh > /tmp/i.log 2>&1; tail -3 /tmp/i.log
           source $HOME/vega/env
           vega --version
-          vega --help; vega virtual-device --help; vega device --help; vega exec --help || true
       - name: Released package
         run: |
           gh release download latest -R ${{ github.repository }} -p 'PHOENIXA_x86_64.vpkg'
@@ -37,8 +36,3 @@ jobs:
         run: |
           source $HOME/vega/env
           bash tools/vvd-launch.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: vvd
-          path: vvd-out
