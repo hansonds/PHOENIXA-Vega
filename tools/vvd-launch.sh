@@ -32,18 +32,14 @@ http://10.0.2.2:8900/live/a.m3u8
 #EXTINF:-1 group-title="Films",TS endless http
 http://10.0.2.2:8901/ts
 M
-btn down; btn right; shot 03-btn; btn ok 5; shot 04-detail; btn back 2
-id() { grep Movie /tmp/items.txt | grep "$1" | jq -r '.[0]'; }
-cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$(id Sintel)\",\"startTicks\":0}}" 30; shot 05-http-film; btn ok 2; shot 06-after-back
-cmd '{"do":"m3u","url":"http://10.0.2.2:8900/l2.m3u","name":"T2"}' 4
-cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Films"}}' 3; btn ok 12; shot 07-live-mkv
-btn down 14; shot 08-live-next-hls; btn down 32; shot 09-live-ts; btn back 1; btn back 1; btn back 1; shot 10-live-left
 cmd '{"do":"login","base":"https://demo.jellyfin.org/stable","user":"demo","pass":""}' 10; shot 11-demo-home
 D=https://demo.jellyfin.org/stable; DT=$(curl -s -X POST -H 'Content-Type: application/json' -H 'Authorization: MediaBrowser Client="x", Device="h", DeviceId="h9", Version="1"' $D/Users/AuthenticateByName -d '{"Username":"demo","Pw":""}'); TK=$(echo $DT | jq -r .AccessToken); U=$(echo $DT | jq -r .User.Id)
 curl -s "$D/Items?userId=$U&Recursive=true&IncludeItemTypes=Movie&Fields=MediaSources&Limit=30" -H "Authorization: MediaBrowser Token=\"$TK\"" | jq -c '.Items[]|[.Id,.Name,.MediaSources[0].Container,(.MediaSources[0].MediaStreams|map(.Codec)|join(","))]' | tee /tmp/demo.txt
-MK=$(grep '"mkv' /tmp/demo.txt | head -1 | jq -r '.[0]'); MP=$(grep '"mov' /tmp/demo.txt | head -1 | jq -r '.[0]')
 A="MediaBrowser Token=\"$TK\""; J=$D
-for x in "mkv $MK" "mp4 $MP"; do set -- $x; [ -n "$2" ] || continue; cmd '{"do":"home"}' 3; cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$2\",\"startTicks\":0}}" 25; shot 12-film-$1-a; btn right 1; btn right 8; shot 13-film-$1-seek; btn play 2; shot 14-film-$1-paused; btn play 6; shot 15-film-$1-on; done
+MP=$(grep Sahara /tmp/demo.txt | jq -r '.[0]')
+cmd '{"do":"home"}' 3; cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$MP\",\"startTicks\":6000000000}}" 22; shot 12-play-10min
+btn right 9; shot 13-skip; btn play 2; shot 14-paused; btn play 4; shot 15-resumed; btn up 1; btn up 1; btn ok 2; shot 16-top; btn back 1; btn back 1; btn back 3; shot 17-left
+cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Detail\",\"itemId\":\"$MP\"}}" 6; shot 18-detail-resume
 cmd "{\"do\":\"nav\",\"reset\":true,\"s\":{\"kind\":\"Home\"}}" 6; shot 16-home
 timeout 20 vega device is-app-running --appName $APP
 echo "=====SECTION applog"; cut -c1-900 /tmp/applog.txt
