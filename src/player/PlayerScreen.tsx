@@ -16,11 +16,11 @@ import { noteFocus, requestFocus, useRemoteTarget } from '../components/focus';
 import { Icon, IconName } from '../components/Icon';
 import { NetImage } from '../components/NetImage';
 import { TitleOrLogo } from '../components/TitleOrLogo';
-import { NovaButton, NovaLoader, clockText, formatTime } from '../components/Widgets';
+import { BarFill, NovaButton, NovaLoader, clockText, formatTime } from '../components/Widgets';
 import { SidePanel } from '../components/OptionSheet';
 import { PauseScreensaver } from './PauseScreensaver';
 import { dp, sp } from '../theme/scale';
-import { Fixed, NovaType, accentH, alpha, usePalette, grad } from '../theme/theme';
+import { Fixed, NovaType, alpha, usePalette, grad } from '../theme/theme';
 import { onRemoteKey, onRemotePlaystate } from '../remote/tvRemote';
 import { heavyAv1, isDts, isUnplayableAudio, tooBig, tooBigText } from './deviceProfile';
 import { Adjusting, Cue, SUB_COLOURS, SubAdjustBox, SubLook, SubtitleLayer, cuesAt, loadCues, stepSubtitle } from './SubtitleLayer';
@@ -1805,8 +1805,8 @@ function SeekBar({ seekRef, position, duration, scrubbing, onFocus, onPress }: {
       nextFocusRight={self}
       style={{ height: dp(36), justifyContent: 'center' }}
     >
-      <View style={{ height: h, borderRadius: dp(4), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
-        <View style={{ height: h, width: `${frac * 100}%`, experimental_backgroundImage: grad(accentH(P)) }} />
+      <View style={{ flexDirection: 'row', height: h, borderRadius: dp(4), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
+        <BarFill part={frac} />
       </View>
       {activeBar ? (
         <View
@@ -1897,8 +1897,8 @@ function SeekToast({ trigger, position, duration }: { trigger: number; position:
         experimental_backgroundImage: grad(`linear-gradient(to bottom, transparent 0%, ${alpha(P.bgDeep, 0.8)} 100%)`),
       }}
     >
-      <View style={{ height: dp(5), borderRadius: dp(3), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
-        <View style={{ height: dp(5), width: `${frac * 100}%`, experimental_backgroundImage: grad(accentH(P)) }} />
+      <View style={{ flexDirection: 'row', height: dp(5), borderRadius: dp(3), backgroundColor: '#FFFFFF33', overflow: 'hidden' }}>
+        <BarFill part={frac} />
       </View>
       <View style={{ height: dp(8) }} />
       <Text style={[NovaType.Label, { color: P.text }]}>

@@ -38,8 +38,9 @@ curl -s "$D/Items?userId=$U&Recursive=true&IncludeItemTypes=Movie&Fields=MediaSo
 A="MediaBrowser Token=\"$TK\""; J=$D
 MP=$(grep Sahara /tmp/demo.txt | jq -r '.[0]')
 cmd '{"do":"home"}' 3; cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$MP\",\"startTicks\":6000000000}}" 22; shot 12-play-10min
-btn right 9; shot 13-skip; btn play 2; shot 14-paused; btn play 4; shot 15-resumed; btn up 1; btn up 1; btn ok 2; shot 16-top; btn back 1; btn back 1; btn back 3; shot 17-left
-cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Detail\",\"itemId\":\"$MP\"}}" 6; shot 18-detail-resume
+sleep 9; shot 13-play; btn up 1; shot 13b-seekbar; for q in 1 2 3; do btn right 0.2; done; sleep 0.1; shot 13c-scrub; sleep 5; shot 13d-after; btn down 1; btn play 2; shot 14-paused; btn play 4; shot 15-resumed; btn up 1; btn up 1; btn ok 2; shot 16-top; btn back 1; btn back 1; btn back 3; shot 17-left
+cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Detail\",\"itemId\":\"$MP\"}}" 6; shot 18-detail-resume; btn back 5; btn down 2; shot 19-home-cw
+cmd '{"do":"home"}' 3; cmd '{"do":"nav","s":{"kind":"Libraries"}}' 5; shot 20-libs
 cmd "{\"do\":\"nav\",\"reset\":true,\"s\":{\"kind\":\"Home\"}}" 6; shot 16-home
 timeout 20 vega device is-app-running --appName $APP
 echo "=====SECTION applog"; cut -c1-900 /tmp/applog.txt
