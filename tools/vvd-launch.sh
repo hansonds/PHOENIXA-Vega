@@ -19,10 +19,8 @@ timeout 60 vega device launch-app --appName $APP 2>&1 | tail -5
 sleep 6; shot app-6; timeout 20 vega device is-app-running --appName $APP
 sleep 20; shot app-26; timeout 20 vega device is-app-running --appName $APP
 sec help; timeout 20 vega exec vda shell "loggingctl --help" 2>&1 | head -40; timeout 20 vega exec vda shell "ls /tmp /data /var/log /home 2>&1" | head -60
-sec stream; wc vvd-out/stream*.txt; head -c 300 vvd-out/stream.txt; head -c 300 vvd-out/stream2.txt
-cat vvd-out/stream.txt vvd-out/stream2.txt | grep -iE "phoenicx|keplerscript|ReactNative|JSError|SIGABRT|SIGSEGV|fatal|crash|exception|splash" | cut -c1-600 | head -300
-sec crash; mkdir -p vvd-out/doc; timeout 120 vega device copy-logs --help; timeout 180 vega device doctor --help | head -30
-(cd vvd-out/doc && timeout 240 vega device doctor 2>&1 | tail -20); find vvd-out/doc -type f | head -50
-for f in $(find vvd-out/doc -type f -size -3M | head -60); do if (file $f | grep -q text) && grep -qi phoenicx $f; then sec "FILE $f"; grep -iE -A25 "phoenicx" $f | cut -c1-400 | head -160; fi; done
+sec before; grep -v "crash throttle\|metric generation" vvd-out/stream.txt | head -60 | cut -c1-420
+sec stemcrash; grep -B25 -m2 "stem-init' (PID" vvd-out/stream.txt | cut -c1-420
+sec launch; sed -n '/Install completed for .org.phoenicx/,$p' vvd-out/stream.txt | grep -v "acr_core_dump" | cut -c1-420 | head -900
 sec end
 exit 0
