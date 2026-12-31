@@ -23,16 +23,17 @@ cmd '{"do":"login","base":"http://10.0.2.2:8096","user":"tester","pass":"tester1
 SID=$(S); c $J/Sessions | jq -c '.[]|select(.Client=="PHOENIXA")|[.SupportsRemoteControl,.Capabilities.SupportedCommands,.ApplicationVersion]'
 HIP=$(hostname -I | awk '{print $1}'); echo "host ip $HIP"
 raw() { cmd "{\"do\":\"raw\",\"name\":\"$1\",\"url\":\"$2\",\"hdr\":$3,\"twice\":$4}" 16; }
-raw local-mp4 http://10.0.2.2:8900/fast.mp4 false false
-raw local-mp4-hdr http://10.0.2.2:8900/fast.mp4 true false
-raw local-mp4-hdr-twice http://10.0.2.2:8900/fast.mp4 true true
-raw hostip-mp4 http://$HIP:8900/fast.mp4 true true
-raw hostip-mkv http://$HIP:8900/a.mkv true true
+B=distribution.bbb3d.renderfarming.net/video/mp4/bbb_sunflower_1080p_30fps_normal.mp4
+curl -sIL http://$B | head -4; curl -sI http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4 | head -3; curl -sI http://media.w3.org/2010/05/sintel/trailer.mp4 | head -5
+raw public-http-bbb http://$B true true
+raw public-http-w3 http://media.w3.org/2010/05/sintel/trailer.mp4 true true
+raw public-https-w3 https://media.w3.org/2010/05/sintel/trailer.mp4 true true
+sudo python3 -c "
+import re;s=open('tools/host.py').read().replace('8900','80');exec(compile(s,'h','exec'))" >/dev/null 2>&1 &
+sleep 2; raw hostip-port80 http://$HIP/fast.mp4 true true
+IP6=1; raw nip-http http://$(echo $HIP | tr . -).nip.io:8900/fast.mp4 true true
+timeout 20 vega exec vda shell "curl -sI http://10.0.2.2:8900/fast.mp4; id; ip addr | grep inet" 2>&1 | head
 G=https://raw.githubusercontent.com/ietf-wg-cellar/matroska-test-files/master/test_files
-raw public-mkv5 $G/test5.mkv true true
-raw public-mkv5-once $G/test5.mkv false false
-raw public-mkv1 $G/test1.mkv true true
-curl -sI $G/test5.mkv | head -8
 cp /tmp/www/list.m3u /tmp/x; cat > /tmp/www/l2.m3u <<M
 #EXTM3U
 #EXTINF:-1 group-title="Films",MKV five
@@ -41,9 +42,7 @@ $G/test5.mkv
 http://$HIP:8900/fast.mp4
 M
 cmd '{"do":"m3u","url":"http://10.0.2.2:8900/l2.m3u","name":"T2"}' 4
-cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Films"}}' 3; btn ok 14; shot 20-live-mkv; btn right 1; ph Back; ph Back; ph MoveRight; ph Select; sleep 12; shot 21-live-hostmp4
-timeout 20 vega exec vda shell "loggingctl log -n 400 -v com.amazon.media.server" 2>&1 | tail -5
-echo "=====SECTION medialog"; grep -iE "gst|mediaserver|media_server|w3c|souphttp|demux" /tmp/stream.txt | grep -viE "servicergrd|lcm_service|pkgmgrd|stemd" | cut -c1-300 | tail -80
+cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Films"}}' 3; btn ok 14; shot 20-live-mkv; echo "=====SECTION medialog"; grep -iE "mediaserver|media.server|denied|avc:|netpol|cleartext|not permitted" /tmp/stream.txt | grep -viE "servicergrd|lcm_service|pkgmgrd|stemd" | cut -c1-300 | tail -80
 timeout 20 vega device is-app-running --appName $APP
 echo "=====SECTION applog"; cut -c1-900 /tmp/applog.txt
 echo "=====SECTION crash"; grep -E "ACR_BEGIN COMM:JS|JavaScript stack|	    at " /tmp/stream.txt | cut -c1-500 | head -40
