@@ -98,6 +98,9 @@ async function probe(url: string): Promise<string> {
   }
 }
 
+/** What Vega's video player can't do, in words */
+export const HTTP_ONLY = "This TV's video player only starts videos from an https:// address, and this one is http://.\nSign in with your server's https:// address to play it.";
+
 interface Current {
   itemId: string;
   startTicks: number;
@@ -241,6 +244,8 @@ function PlayerSession({
   const goBackRef = useRef<any>(null);
   const seekRef = useRef<any>(null);
   const seekFocused = useRef(false);
+  /** Where the film really comes from (after the server's redirect) */
+  const playingUrl = useRef('');
 
   /** Clearing the "watched" tick when a finished title is played again (start is reported after it) */
   const unplayed = useRef<Promise<void>>(Promise.resolve());
@@ -405,6 +410,7 @@ function PlayerSession({
         });
         const real = await realP;
         if (disposed.current) return;
+        playingUrl.current = real;
         const headers = { 'User-Agent': 'PHOENIXA/1.0 (Fire TV; Vega OS)' };
         if (typeof (v as any).setSrcWithCustomHeaders === 'function') (v as any).setSrcWithCustomHeaders(real, headers);
         else v.src = real;
@@ -562,6 +568,19 @@ function PlayerSession({
       : "The TV couldn't decode this file.");
     setError(`${what}${code}${tail}`);
   };
+
+  // Vega's player can wait forever without saying anything (it never even asks for a film at an http:// address):
+  // then the reason is shown instead of a spinner without end
+  useEffect(() => {
+    if (!inited || ready || error) return;
+    const plain = /^http:\/\//i.test(playingUrl.current);
+    const t = setTimeout(() => {
+      if (disposed.current || metaReady.current) return;
+      setBuffering(false);
+      setError(plain ? HTTP_ONLY : 'The server is taking too long to respond.');
+    }, plain ? 20000 : 90000);
+    return () => clearTimeout(t);
+  }, [inited, ready, error]);
 
   // ---------- surface: attach, jump to the resume point, play ----------
   const onSurfaceCreated = (handle: string) => {

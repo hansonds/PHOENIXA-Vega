@@ -21,28 +21,30 @@ btn() { case $1 in ok) p="1156 282";; left) p="1115 282";; right) p="1195 282";;
 sleep 9; shot 01-signin
 cmd '{"do":"login","base":"http://10.0.2.2:8096","user":"tester","pass":"tester1"}' 9; shot 02-home
 SID=$(S); c $J/Sessions | jq -c '.[]|select(.Client=="PHOENIXA")|[.SupportsRemoteControl,.Capabilities.SupportedCommands,.ApplicationVersion]'
-HIP=$(hostname -I | awk '{print $1}'); echo "host ip $HIP"
-raw() { cmd "{\"do\":\"raw\",\"name\":\"$1\",\"url\":\"$2\",\"hdr\":$3,\"twice\":$4}" 16; }
-B=distribution.bbb3d.renderfarming.net/video/mp4/bbb_sunflower_1080p_30fps_normal.mp4
-curl -sIL http://$B | head -4; curl -sI http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4 | head -3; curl -sI http://media.w3.org/2010/05/sintel/trailer.mp4 | head -5
-raw public-http-bbb http://$B true true
-raw public-http-w3 http://media.w3.org/2010/05/sintel/trailer.mp4 true true
-raw public-https-w3 https://media.w3.org/2010/05/sintel/trailer.mp4 true true
-sudo python3 -c "
-import re;s=open('tools/host.py').read().replace('8900','80');exec(compile(s,'h','exec'))" >/dev/null 2>&1 &
-sleep 2; raw hostip-port80 http://$HIP/fast.mp4 true true
-IP6=1; raw nip-http http://$(echo $HIP | tr . -).nip.io:8900/fast.mp4 true true
-timeout 20 vega exec vda shell "curl -sI http://10.0.2.2:8900/fast.mp4; id; ip addr | grep inet" 2>&1 | head
 G=https://raw.githubusercontent.com/ietf-wg-cellar/matroska-test-files/master/test_files
-cp /tmp/www/list.m3u /tmp/x; cat > /tmp/www/l2.m3u <<M
+(ffmpeg -loglevel error -re -stream_loop -1 -i /tmp/base.mp4 -c copy -f mpegts -listen 1 http://0.0.0.0:8901/ts &)
+cat > /tmp/www/l2.m3u <<M
 #EXTM3U
 #EXTINF:-1 group-title="Films",MKV five
 $G/test5.mkv
-#EXTINF:-1 group-title="Films",Host mp4
-http://$HIP:8900/fast.mp4
+#EXTINF:-1 group-title="Films",HLS local
+http://10.0.2.2:8900/live/a.m3u8
+#EXTINF:-1 group-title="Films",TS endless http
+http://10.0.2.2:8901/ts
 M
+btn down; btn right; shot 03-btn; btn ok 5; shot 04-detail; btn back 2
+id() { grep Movie /tmp/items.txt | grep "$1" | jq -r '.[0]'; }
+cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$(id Sintel)\",\"startTicks\":0}}" 30; shot 05-http-film; btn ok 2; shot 06-after-back
 cmd '{"do":"m3u","url":"http://10.0.2.2:8900/l2.m3u","name":"T2"}' 4
-cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Films"}}' 3; btn ok 14; shot 20-live-mkv; echo "=====SECTION medialog"; grep -iE "mediaserver|media.server|denied|avc:|netpol|cleartext|not permitted" /tmp/stream.txt | grep -viE "servicergrd|lcm_service|pkgmgrd|stemd" | cut -c1-300 | tail -80
+cmd '{"do":"nav","s":{"kind":"LiveGroup","name":"Films"}}' 3; btn ok 12; shot 07-live-mkv
+btn down 14; shot 08-live-next-hls; btn down 32; shot 09-live-ts; btn back 1; btn back 1; btn back 1; shot 10-live-left
+cmd '{"do":"login","base":"https://demo.jellyfin.org/stable","user":"demo","pass":""}' 10; shot 11-demo-home
+D=https://demo.jellyfin.org/stable; DT=$(curl -s -X POST -H 'Content-Type: application/json' -H 'Authorization: MediaBrowser Client="x", Device="h", DeviceId="h9", Version="1"' $D/Users/AuthenticateByName -d '{"Username":"demo","Pw":""}'); TK=$(echo $DT | jq -r .AccessToken); U=$(echo $DT | jq -r .User.Id)
+curl -s "$D/Items?userId=$U&Recursive=true&IncludeItemTypes=Movie&Fields=MediaSources&Limit=30" -H "Authorization: MediaBrowser Token=\"$TK\"" | jq -c '.Items[]|[.Id,.Name,.MediaSources[0].Container,(.MediaSources[0].MediaStreams|map(.Codec)|join(","))]' | tee /tmp/demo.txt
+MK=$(grep '"mkv' /tmp/demo.txt | head -1 | jq -r '.[0]'); MP=$(grep '"mov' /tmp/demo.txt | head -1 | jq -r '.[0]')
+A="MediaBrowser Token=\"$TK\""; J=$D
+for x in "mkv $MK" "mp4 $MP"; do set -- $x; [ -n "$2" ] || continue; cmd '{"do":"home"}' 3; cmd "{\"do\":\"nav\",\"s\":{\"kind\":\"Player\",\"itemId\":\"$2\",\"startTicks\":0}}" 25; shot 12-film-$1-a; btn right 1; btn right 8; shot 13-film-$1-seek; btn play 2; shot 14-film-$1-paused; btn play 6; shot 15-film-$1-on; done
+cmd "{\"do\":\"nav\",\"reset\":true,\"s\":{\"kind\":\"Home\"}}" 6; shot 16-home
 timeout 20 vega device is-app-running --appName $APP
 echo "=====SECTION applog"; cut -c1-900 /tmp/applog.txt
 echo "=====SECTION crash"; grep -E "ACR_BEGIN COMM:JS|JavaScript stack|	    at " /tmp/stream.txt | cut -c1-500 | head -40
